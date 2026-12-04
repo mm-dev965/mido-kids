@@ -1,0 +1,826 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import {
+  Shield,
+  Users,
+  Video,
+  CheckCircle2,
+  XCircle,
+  Sparkles,
+  BookOpen,
+  Bell,
+  Plus,
+  RefreshCw,
+  ArrowLeft,
+  Lock,
+  Unlock,
+  Heart,
+  Clock,
+  Globe,
+} from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+type Language = "ar" | "en" | "fr" | "de" | "es" | "tr";
+
+const dict: Record<Language, {
+  connected: string;
+  admin: string;
+  teacher: string;
+  parent: string;
+  student: string;
+  loading: string;
+  adminTitle: string;
+  studentPlaceholder: string;
+  vipOption: string;
+  basicOption: string;
+  addBtn: string;
+  colStudent: string;
+  colClass: string;
+  colTier: string;
+  colStatus: string;
+  colActions: string;
+  activeLabel: string;
+  suspendedLabel: string;
+  daysLeft: string;
+  changeTierBtn: string;
+  suspendBtn: string;
+  activateBtn: string;
+  teacherTitle: string;
+  taskPlaceholder: string;
+  sendTaskBtn: string;
+  taskDone: string;
+  taskPending: string;
+  liveTitle: string;
+  liveDesc: string;
+  camLocked: string;
+  camLockedDesc: string;
+  prayerTitle: string;
+  prayerDesc: string;
+  parentTasksTitle: string;
+  talentTitle: string;
+  talentPlaceholder: string;
+  publishTalentBtn: string;
+  creatorLabel: string;
+  likeBtn: string;
+}> = {
+  ar: {
+    connected: "متصل بقاعدة بيانات Supabase الحية",
+    admin: "الإدارة",
+    teacher: "المعلم",
+    parent: "ولي الأمر",
+    student: "الطالب",
+    loading: "جاري تحميل البيانات الحية من السحابة...",
+    adminTitle: "إدارة اشتراكات الطلاب والفصل التلقائي",
+    studentPlaceholder: "اسم الطالب الجديد...",
+    vipOption: "VIP Camera (مع الكاميرا)",
+    basicOption: "Basic (الباقة الأساسية)",
+    addBtn: "إضافة وحفظ",
+    colStudent: "الطالب",
+    colClass: "الفصل",
+    colTier: "الباقة",
+    colStatus: "حالة الاشتراك",
+    colActions: "إجراءات سريعة",
+    activeLabel: "نشط",
+    suspendedLabel: "موقوف تلقائياً",
+    daysLeft: "يوم",
+    changeTierBtn: "تغيير الباقة",
+    suspendBtn: "إيقاف",
+    activateBtn: "تفعيل",
+    teacherTitle: "إرسال مهام الشراكة التربوية للبيت",
+    taskPlaceholder: "اكتب مهمة سلوكية أو تربوية جديدة للطالب...",
+    sendTaskBtn: "إرسال لولي الأمر",
+    taskDone: "تم الإنجاز في البيت ✓",
+    taskPending: "بانتظار تنفيذ ولي الأمر",
+    liveTitle: "البث المباشر المشفر للفصل",
+    liveDesc: "البث نشط ومشفر (وضع التجربة المجاني - جاهز للربط بكاميرات IP/HLS عند الإطلاق)",
+    camLocked: "البث المباشر غير متاح",
+    camLockedDesc: "يرجى التأكد من تفعيل الاشتراك والترقية إلى باقة VIP Camera من بوابة الإدارة.",
+    prayerTitle: "تذكير أوقات الصلاة والأنشطة",
+    prayerDesc: "حان الآن موعد نشاط الوضوء وصلاة الظهر الجماعية للأطفال.",
+    parentTasksTitle: "مهام البيت اليومية (اضغط للتأكيد)",
+    talentTitle: "معرض المواهب والإبداعات الطلابية",
+    talentPlaceholder: "أضف موهبة جديدة (رسمة، نشيد، قصة قصيرة)...",
+    publishTalentBtn: "نشر الموهبة",
+    creatorLabel: "المبدع:",
+    likeBtn: "تشجيع",
+  },
+  en: {
+    connected: "Supabase Live Database Connected",
+    admin: "Admin",
+    teacher: "Teacher",
+    parent: "Parent",
+    student: "Student",
+    loading: "Loading live cloud data...",
+    adminTitle: "Student Subscriptions & Auto-Suspend Management",
+    studentPlaceholder: "New student name...",
+    vipOption: "VIP Camera (Live Stream)",
+    basicOption: "Basic Plan",
+    addBtn: "Add & Save",
+    colStudent: "Student",
+    colClass: "Class",
+    colTier: "Plan",
+    colStatus: "Status",
+    colActions: "Quick Actions",
+    activeLabel: "Active",
+    suspendedLabel: "Auto-Suspended",
+    daysLeft: "days",
+    changeTierBtn: "Switch Plan",
+    suspendBtn: "Suspend",
+    activateBtn: "Activate",
+    teacherTitle: "Send Home-School Behavioral Tasks",
+    taskPlaceholder: "Write a new behavioral or educational task...",
+    sendTaskBtn: "Send to Parent",
+    taskDone: "Completed at Home ✓",
+    taskPending: "Pending Parent Action",
+    liveTitle: "Encrypted Classroom Live Stream",
+    liveDesc: "Stream is active & encrypted (Free sandbox mode - ready for IP/HLS cameras)",
+    camLocked: "Live Stream Unavailable",
+    camLockedDesc: "Please ensure subscription is active and upgraded to VIP Camera in Admin.",
+    prayerTitle: "Prayer & Activity Reminder",
+    prayerDesc: "Time for Wudu practice and group Dhuhr prayer with the children.",
+    parentTasksTitle: "Daily Home Tasks (Click to Confirm)",
+    talentTitle: "Student Talents & Creativity Gallery",
+    talentPlaceholder: "Add a new talent (drawing, song, short story)...",
+    publishTalentBtn: "Publish Talent",
+    creatorLabel: "Creator:",
+    likeBtn: "Cheer",
+  },
+  fr: {
+    connected: "Base de données Supabase connectée",
+    admin: "Administration",
+    teacher: "Enseignant",
+    parent: "Parent",
+    student: "Élève",
+    loading: "Chargement des données en direct...",
+    adminTitle: "Gestion des abonnements et suspension automatique",
+    studentPlaceholder: "Nom du nouvel élève...",
+    vipOption: "Caméra VIP (Direct)",
+    basicOption: "Forfait Basique",
+    addBtn: "Ajouter",
+    colStudent: "Élève",
+    colClass: "Classe",
+    colTier: "Forfait",
+    colStatus: "Statut",
+    colActions: "Actions",
+    activeLabel: "Actif",
+    suspendedLabel: "Suspendu",
+    daysLeft: "jours",
+    changeTierBtn: "Changer forfait",
+    suspendBtn: "Suspendre",
+    activateBtn: "Activer",
+    teacherTitle: "Envoyer des tâches éducatives à la maison",
+    taskPlaceholder: "Écrire une nouvelle tâche éducative...",
+    sendTaskBtn: "Envoyer",
+    taskDone: "Accompli à la maison ✓",
+    taskPending: "En attente du parent",
+    liveTitle: "Diffusion en direct cryptée de la classe",
+    liveDesc: "Flux actif et crypté (Mode démo gratuit - prêt pour caméras IP/HLS)",
+    camLocked: "Direct indisponible",
+    camLockedDesc: "Veuillez activer l'abonnement VIP Caméra depuis l'administration.",
+    prayerTitle: "Rappel de prière et d'activités",
+    prayerDesc: "C'est l'heure des ablutions et de la prière collective.",
+    parentTasksTitle: "Tâches quotidiennes à la maison",
+    talentTitle: "Galerie des talents des élèves",
+    talentPlaceholder: "Ajouter un talent (dessin, chant, histoire)...",
+    publishTalentBtn: "Publier",
+    creatorLabel: "Créateur :",
+    likeBtn: "Encourager",
+  },
+  de: {
+    connected: "Supabase Live-Datenbank verbunden",
+    admin: "Verwaltung",
+    teacher: "Lehrer",
+    parent: "Eltern",
+    student: "Schüler",
+    loading: "Live-Daten werden geladen...",
+    adminTitle: "Abonnementverwaltung & Automatische Sperrung",
+    studentPlaceholder: "Name des neuen Schülers...",
+    vipOption: "VIP-Kamera (Live-Stream)",
+    basicOption: "Basis-Paket",
+    addBtn: "Hinzufügen",
+    colStudent: "Schüler",
+    colClass: "Klasse",
+    colTier: "Paket",
+    colStatus: "Status",
+    colActions: "Aktionen",
+    activeLabel: "Aktiv",
+    suspendedLabel: "Gesperrt",
+    daysLeft: "Tage",
+    changeTierBtn: "Paket ändern",
+    suspendBtn: "Sperren",
+    activateBtn: "Aktivieren",
+    teacherTitle: "Erziehungsaufgaben nach Hause senden",
+    taskPlaceholder: "Neue Aufgabe eingeben...",
+    sendTaskBtn: "Senden",
+    taskDone: "Zuhause erledigt ✓",
+    taskPending: "Wartet auf Eltern",
+    liveTitle: "Verschlüsselter Klassen-Livestream",
+    liveDesc: "Stream ist aktiv & verschlüsselt (Kostenloser Testmodus)",
+    camLocked: "Livestream nicht verfügbar",
+    camLockedDesc: "Bitte aktivieren Sie das VIP-Kamera-Paket in der Verwaltung.",
+    prayerTitle: "Gebets- & Aktivitätserinnerung",
+    prayerDesc: "Zeit für das gemeinsame Mittagsgebet der Kinder.",
+    parentTasksTitle: "Tägliche Aufgaben zu Hause",
+    talentTitle: "Galerie der Schülertalente",
+    talentPlaceholder: "Neues Talent hinzufügen (Zeichnung, Lied)...",
+    publishTalentBtn: "Veröffentlichen",
+    creatorLabel: "Künstler:",
+    likeBtn: "Loben",
+  },
+  es: {
+    connected: "Base de datos Supabase conectada",
+    admin: "Administración",
+    teacher: "Profesor",
+    parent: "Padres",
+    student: "Estudiante",
+    loading: "Cargando datos en vivo...",
+    adminTitle: "Gestión de suscripciones y suspensión automática",
+    studentPlaceholder: "Nombre del nuevo estudiante...",
+    vipOption: "Cámara VIP (En vivo)",
+    basicOption: "Plan Básico",
+    addBtn: "Agregar",
+    colStudent: "Estudiante",
+    colClass: "Clase",
+    colTier: "Plan",
+    colStatus: "Estado",
+    colActions: "Acciones",
+    activeLabel: "Activo",
+    suspendedLabel: "Suspendido",
+    daysLeft: "días",
+    changeTierBtn: "Cambiar plan",
+    suspendBtn: "Suspender",
+    activateBtn: "Activar",
+    teacherTitle: "Enviar tareas educativas al hogar",
+    taskPlaceholder: "Escribe una nueva tarea educativa...",
+    sendTaskBtn: "Enviar",
+    taskDone: "Completado en casa ✓",
+    taskPending: "Pendiente de los padres",
+    liveTitle: "Transmisión en vivo cifrada del aula",
+    liveDesc: "Transmisión activa y cifrada (Modo gratuito listo para cámaras IP/HLS)",
+    camLocked: "Transmisión no disponible",
+    camLockedDesc: "Active la suscripción Cámara VIP en Administración.",
+    prayerTitle: "Recordatorio de oración y actividades",
+    prayerDesc: "Hora de la oración grupal con los niños.",
+    parentTasksTitle: "Tareas diarias en casa",
+    talentTitle: "Galería de talentos estudiantiles",
+    talentPlaceholder: "Añadir nuevo talento (dibujo, canción)...",
+    publishTalentBtn: "Publicar",
+    creatorLabel: "Creador:",
+    likeBtn: "Apoyar",
+  },
+  tr: {
+    connected: "Supabase Canlı Veritabanı Bağlı",
+    admin: "Yönetim",
+    teacher: "Öğretmen",
+    parent: "Veli",
+    student: "Öğrenci",
+    loading: "Canlı veriler yükleniyor...",
+    adminTitle: "Öğrenci Abonelikleri ve Otomatik Askıya Alma",
+    studentPlaceholder: "Yeni öğrenci adı...",
+    vipOption: "VIP Kamera (Canlı Yayın)",
+    basicOption: "Temel Paket",
+    addBtn: "Ekle ve Kaydet",
+    colStudent: "Öğrenci",
+    colClass: "Sınıf",
+    colTier: "Paket",
+    colStatus: "Durum",
+    colActions: "Hızlı İşlemler",
+    activeLabel: "Aktif",
+    suspendedLabel: "Askıya Alındı",
+    daysLeft: "gün",
+    changeTierBtn: "Paketi Değiştir",
+    suspendBtn: "Durdur",
+    activateBtn: "Aktifleştir",
+    teacherTitle: "Eve Eğitici Görevler Gönder",
+    taskPlaceholder: "Yeni bir davranış veya eğitim görevi yazın...",
+    sendTaskBtn: "Veliye Gönder",
+    taskDone: "Evde Tamamlandı ✓",
+    taskPending: "Veli Onayı Bekliyor",
+    liveTitle: "Şifreli Sınıf Canlı Yayını",
+    liveDesc: "Yayın aktif ve şifreli (Ücretsiz test modu - IP/HLS kameralara hazır)",
+    camLocked: "Canlı Yayın Kapalı",
+    camLockedDesc: "Lütfen Yönetim panelinden VIP Kamera paketini aktifleştirin.",
+    prayerTitle: "Namaz ve Etkinlik Hatırlatıcısı",
+    prayerDesc: "Çocuklarla abdest ve öğle namazı etkinliği vakti.",
+    parentTasksTitle: "Günlük Ev Görevleri (Onaylamak için tıklayın)",
+    talentTitle: "Öğrenci Yetenekleri ve Sanat Galerisi",
+    talentPlaceholder: "Yeni yetenek ekle (resim, şarkı, hikaye)...",
+    publishTalentBtn: "Yayınla",
+    creatorLabel: "Öğrenci:",
+    likeBtn: "Alkışla",
+  },
+};
+
+interface Student {
+  id: string;
+  full_name: string;
+  class_name: string;
+  subscription_tier: "basic" | "vip_camera";
+  subscription_status: "active" | "suspended";
+  expires_in_days: number;
+}
+
+interface BehavioralTask {
+  id: string;
+  student_name: string;
+  title: string;
+  completed_by_parent: boolean;
+}
+
+interface StudentTalent {
+  id: string;
+  student_name: string;
+  title: string;
+  media_type: string;
+  likes: number;
+}
+
+export default function DashboardPage() {
+  const [lang, setLang] = useState<Language>("ar");
+  const [activeRole, setActiveRole] = useState<"admin" | "teacher" | "parent" | "student">("admin");
+  const [loading, setLoading] = useState(true);
+
+  const [students, setStudents] = useState<Student[]>([]);
+  const [tasks, setTasks] = useState<BehavioralTask[]>([]);
+  const [talents, setTalents] = useState<StudentTalent[]>([]);
+
+  const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentTier, setNewStudentTier] = useState<"basic" | "vip_camera">("vip_camera");
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTalentTitle, setNewTalentTitle] = useState("");
+
+  const t = dict[lang];
+  const currentDir = lang === "ar" ? "rtl" : "ltr";
+
+  const fetchAllData = async () => {
+    setLoading(true);
+    const [studentsRes, tasksRes, talentsRes] = await Promise.all([
+      supabase.from("students").select("*").order("created_at", { ascending: true }),
+      supabase.from("behavioral_tasks").select("*").order("created_at", { ascending: false }),
+      supabase.from("student_talents").select("*").order("created_at", { ascending: false }),
+    ]);
+
+    if (studentsRes.data) setStudents(studentsRes.data);
+    if (tasksRes.data) setTasks(tasksRes.data);
+    if (talentsRes.data) setTalents(talentsRes.data);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    fetchAllData();
+  }, []);
+
+  const handleAddStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newStudentName.trim()) return;
+    const { data, error } = await supabase
+      .from("students")
+      .insert([
+        {
+          full_name: newStudentName,
+          class_name: "KG1 - Stars",
+          subscription_tier: newStudentTier,
+          subscription_status: "active",
+          expires_in_days: 30,
+        },
+      ])
+      .select();
+
+    if (!error && data) {
+      setStudents([...students, data[0]]);
+      setNewStudentName("");
+    }
+  };
+
+  const toggleStudentStatus = async (student: Student) => {
+    const newStatus = student.subscription_status === "active" ? "suspended" : "active";
+    const { error } = await supabase
+      .from("students")
+      .update({ subscription_status: newStatus })
+      .eq("id", student.id);
+
+    if (!error) {
+      setStudents(
+        students.map((s) => (s.id === student.id ? { ...s, subscription_status: newStatus } : s))
+      );
+    }
+  };
+
+  const toggleStudentTier = async (student: Student) => {
+    const newTier = student.subscription_tier === "basic" ? "vip_camera" : "basic";
+    const { error } = await supabase
+      .from("students")
+      .update({ subscription_tier: newTier })
+      .eq("id", student.id);
+
+    if (!error) {
+      setStudents(
+        students.map((s) => (s.id === student.id ? { ...s, subscription_tier: newTier } : s))
+      );
+    }
+  };
+
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTaskTitle.trim()) return;
+    const { data, error } = await supabase
+      .from("behavioral_tasks")
+      .insert([
+        {
+          student_name: students[0]?.full_name || "يوسف أحمد",
+          title: newTaskTitle,
+          completed_by_parent: false,
+        },
+      ])
+      .select();
+
+    if (!error && data) {
+      setTasks([data[0], ...tasks]);
+      setNewTaskTitle("");
+    }
+  };
+
+  const toggleTaskComplete = async (task: BehavioralTask) => {
+    const updated = !task.completed_by_parent;
+    const { error } = await supabase
+      .from("behavioral_tasks")
+      .update({ completed_by_parent: updated })
+      .eq("id", task.id);
+
+    if (!error) {
+      setTasks(tasks.map((item) => (item.id === task.id ? { ...item, completed_by_parent: updated } : item)));
+    }
+  };
+
+  const handleAddTalent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTalentTitle.trim()) return;
+    const { data, error } = await supabase
+      .from("student_talents")
+      .insert([
+        {
+          student_name: students[0]?.full_name || "يوسف أحمد",
+          title: newTalentTitle,
+          media_type: "Art",
+          likes: 1,
+        },
+      ])
+      .select();
+
+    if (!error && data) {
+      setTalents([data[0], ...talents]);
+      setNewTalentTitle("");
+    }
+  };
+
+  const handleLikeTalent = async (talent: StudentTalent) => {
+    const newLikes = talent.likes + 1;
+    const { error } = await supabase
+      .from("student_talents")
+      .update({ likes: newLikes })
+      .eq("id", talent.id);
+
+    if (!error) {
+      setTalents(talents.map((item) => (item.id === talent.id ? { ...item, likes: newLikes } : item)));
+    }
+  };
+
+  const activeParentStudent = students[0];
+
+  return (
+    <div dir={currentDir} className="min-h-screen bg-slate-50 text-slate-900 font-sans">
+      <header className="bg-blue-950 text-white shadow-lg border-b border-amber-400/30">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="flex items-center gap-2 text-amber-400 hover:text-amber-300">
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
+            <img src="/logo.png" alt="Mido Kids" className="w-10 h-10 rounded-full bg-white p-0.5" />
+            <div>
+              <h1 className="font-bold text-lg text-amber-400">Mido Kids Smart</h1>
+              <p className="text-xs text-blue-200 flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-pulse"></span>
+                {t.connected}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-amber-400" />
+            {(["ar", "en", "fr", "de", "es", "tr"] as Language[]).map((l) => (
+              <button
+                key={l}
+                onClick={() => setLang(l)}
+                className={`px-2 py-1 rounded text-xs font-bold uppercase transition ${
+                  lang === l ? "bg-amber-400 text-blue-950" : "bg-blue-900 text-blue-200 hover:bg-blue-800"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+          {[
+            { id: "admin", label: t.admin, icon: Shield },
+            { id: "teacher", label: t.teacher, icon: BookOpen },
+            { id: "parent", label: t.parent, icon: Video },
+            { id: "student", label: t.student, icon: Sparkles },
+          ].map((role) => {
+            const Icon = role.icon;
+            const isSelected = activeRole === role.id;
+            return (
+              <button
+                key={role.id}
+                onClick={() => setActiveRole(role.id as "admin" | "teacher" | "parent" | "student")}
+                className={`flex items-center justify-center gap-2 p-4 rounded-2xl font-bold transition shadow-sm border ${
+                  isSelected
+                    ? "bg-blue-950 text-amber-400 border-amber-400 shadow-md"
+                    : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span>{role.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20 text-blue-950">
+            <RefreshCw className="w-10 h-10 animate-spin text-amber-500 mb-3" />
+            <p className="font-semibold">{t.loading}</p>
+          </div>
+        ) : (
+          <>
+            {activeRole === "admin" && (
+              <div className="space-y-6">
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                  <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                    <Users className="w-6 h-6 text-amber-500" />
+                    {t.adminTitle}
+                  </h2>
+
+                  <form onSubmit={handleAddStudent} className="flex flex-wrap gap-3 mb-6 bg-slate-50 p-4 rounded-xl">
+                    <input
+                      type="text"
+                      value={newStudentName}
+                      onChange={(e) => setNewStudentName(e.target.value)}
+                      placeholder={t.studentPlaceholder}
+                      className="flex-1 min-w-[200px] px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950"
+                    />
+                    <select
+                      value={newStudentTier}
+                      onChange={(e) => setNewStudentTier(e.target.value as "basic" | "vip_camera")}
+                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white"
+                    >
+                      <option value="vip_camera">{t.vipOption}</option>
+                      <option value="basic">{t.basicOption}</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="bg-blue-950 text-amber-400 px-6 py-2 rounded-xl font-bold hover:bg-blue-900 flex items-center gap-2"
+                    >
+                      <Plus className="w-4 h-4" />
+                      {t.addBtn}
+                    </button>
+                  </form>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700">
+                          <th className="p-3 text-start">{t.colStudent}</th>
+                          <th className="p-3 text-start">{t.colClass}</th>
+                          <th className="p-3 text-start">{t.colTier}</th>
+                          <th className="p-3 text-start">{t.colStatus}</th>
+                          <th className="p-3 text-start">{t.colActions}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {students.map((st) => (
+                          <tr key={st.id} className="hover:bg-slate-50">
+                            <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
+                            <td className="p-3 text-slate-600">{st.class_name}</td>
+                            <td className="p-3">
+                              <span
+                                className={`px-3 py-1 rounded-full text-xs font-bold ${
+                                  st.subscription_tier === "vip_camera"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-200 text-slate-700"
+                                }`}
+                              >
+                                {st.subscription_tier === "vip_camera" ? "VIP Camera" : "Basic"}
+                              </span>
+                            </td>
+                            <td className="p-3">
+                              {st.subscription_status === "active" ? (
+                                <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full text-xs font-bold">
+                                  <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel} ({st.expires_in_days} {t.daysLeft})
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 px-3 py-1 rounded-full text-xs font-bold">
+                                  <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3 flex flex-wrap gap-2">
+                              <button
+                                onClick={() => toggleStudentTier(st)}
+                                className="px-3 py-1 rounded-lg bg-blue-100 text-blue-900 text-xs font-semibold hover:bg-blue-200"
+                              >
+                                {t.changeTierBtn}
+                              </button>
+                              <button
+                                onClick={() => toggleStudentStatus(st)}
+                                className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                                  st.subscription_status === "active"
+                                    ? "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                                    : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                }`}
+                              >
+                                {st.subscription_status === "active" ? (
+                                  <>
+                                    <Lock className="w-3 h-3" /> {t.suspendBtn}
+                                  </>
+                                ) : (
+                                  <>
+                                    <Unlock className="w-3 h-3" /> {t.activateBtn}
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeRole === "teacher" && (
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                  <BookOpen className="w-6 h-6 text-amber-500" />
+                  {t.teacherTitle}
+                </h2>
+                <form onSubmit={handleAddTask} className="flex gap-3 mb-6">
+                  <input
+                    type="text"
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    placeholder={t.taskPlaceholder}
+                    className="flex-1 px-4 py-2 rounded-xl border border-slate-300"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-blue-950 text-amber-400 px-6 py-2 rounded-xl font-bold hover:bg-blue-900"
+                  >
+                    {t.sendTaskBtn}
+                  </button>
+                </form>
+                <div className="space-y-3">
+                  {tasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="p-4 rounded-xl border border-slate-200 flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="font-bold text-blue-950">{task.title}</p>
+                        <p className="text-xs text-slate-500">{task.student_name}</p>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-bold ${
+                          task.completed_by_parent
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {task.completed_by_parent ? t.taskDone : t.taskPending}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeRole === "parent" && (
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                  <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                    <Video className="w-6 h-6 text-amber-500" />
+                    {t.liveTitle}
+                  </h2>
+                  {activeParentStudent?.subscription_status === "active" &&
+                  activeParentStudent?.subscription_tier === "vip_camera" ? (
+                    <div className="bg-blue-950 text-white rounded-xl p-6 text-center space-y-3">
+                      <div className="inline-flex items-center gap-2 bg-rose-600 px-3 py-1 rounded-full text-xs font-bold">
+                        <span className="w-2 h-2 bg-white rounded-full animate-ping"></span> LIVE STREAM
+                      </div>
+                      <p className="font-bold text-lg text-amber-400">
+                        {activeParentStudent.class_name} - {activeParentStudent.full_name}
+                      </p>
+                      <p className="text-xs text-blue-200">{t.liveDesc}</p>
+                    </div>
+                  ) : (
+                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center space-y-2">
+                      <Lock className="w-8 h-8 text-rose-600 mx-auto" />
+                      <p className="font-bold text-rose-900">{t.camLocked}</p>
+                      <p className="text-xs text-rose-700">{t.camLockedDesc}</p>
+                    </div>
+                  )}
+
+                  <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3">
+                    <Clock className="w-6 h-6 text-amber-600 shrink-0" />
+                    <div>
+                      <p className="font-bold text-sm text-blue-950">{t.prayerTitle}</p>
+                      <p className="text-xs text-slate-600">{t.prayerDesc}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                  <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                    <Bell className="w-6 h-6 text-amber-500" />
+                    {t.parentTasksTitle}
+                  </h2>
+                  <div className="space-y-3">
+                    {tasks.map((task) => (
+                      <button
+                        key={task.id}
+                        onClick={() => toggleTaskComplete(task)}
+                        className={`w-full text-start p-4 rounded-xl border transition flex items-center justify-between ${
+                          task.completed_by_parent
+                            ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                            : "bg-slate-50 border-slate-200 hover:border-blue-400"
+                        }`}
+                      >
+                        <span className="font-semibold">{task.title}</span>
+                        <CheckCircle2
+                          className={`w-6 h-6 ${
+                            task.completed_by_parent ? "text-emerald-600" : "text-slate-300"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeRole === "student" && (
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                  <Sparkles className="w-6 h-6 text-amber-500" />
+                  {t.talentTitle}
+                </h2>
+
+                <form onSubmit={handleAddTalent} className="flex gap-3 mb-6">
+                  <input
+                    type="text"
+                    value={newTalentTitle}
+                    onChange={(e) => setNewTalentTitle(e.target.value)}
+                    placeholder={t.talentPlaceholder}
+                    className="flex-1 px-4 py-2 rounded-xl border border-slate-300"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-amber-400 text-blue-950 px-6 py-2 rounded-xl font-bold hover:bg-amber-300"
+                  >
+                    {t.publishTalentBtn}
+                  </button>
+                </form>
+
+                <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {talents.map((item) => (
+                    <div key={item.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
+                      <span className="inline-block px-3 py-1 rounded-full bg-blue-950 text-amber-400 text-xs font-bold">
+                        {item.media_type}
+                      </span>
+                      <h3 className="font-bold text-blue-950">{item.title}</h3>
+                      <p className="text-xs text-slate-600">
+                        {t.creatorLabel} {item.student_name}
+                      </p>
+                      <button
+                        onClick={() => handleLikeTalent(item)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold hover:bg-rose-200"
+                      >
+                        <Heart className="w-4 h-4 fill-rose-600" /> {t.likeBtn} ({item.likes})
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
