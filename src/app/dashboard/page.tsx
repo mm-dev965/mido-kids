@@ -7,6 +7,7 @@ import DashboardHeader, { Language, Role } from "../components/DashboardHeader";
 import LoginPortal from "../components/LoginPortal";
 import AdminPanel from "../components/AdminPanel";
 import SchedulePanel from "../components/SchedulePanel";
+import CameraPanel from "../components/CameraPanel";
 import {
   TeacherPanel,
   ParentPanel,
@@ -130,7 +131,6 @@ export default function DashboardPage() {
               t={t}
               onSuccess={handleLoginSuccess}
             />
-            {/* جدول الحصص متاح للجميع في الخارج باللغات الست */}
             <SchedulePanel lang={lang} canEdit={false} />
           </div>
         ) : (
@@ -167,6 +167,7 @@ export default function DashboardPage() {
                       setStudents={setStudents}
                       t={t}
                     />
+                    <CameraPanel lang={lang} mode="admin" />
                     <SchedulePanel lang={lang} canEdit={true} />
                   </>
                 )}
@@ -185,6 +186,11 @@ export default function DashboardPage() {
 
                 {activeRole === "parent" && (
                   <>
+                    <CameraPanel
+                      lang={lang}
+                      mode="parent"
+                      student={activeStudent}
+                    />
                     <ParentPanel
                       student={activeStudent}
                       tasks={tasks}
