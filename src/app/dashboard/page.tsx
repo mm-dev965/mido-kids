@@ -123,12 +123,16 @@ export default function DashboardPage() {
 
       <main className="max-w-7xl mx-auto px-4 py-8">
         {!isRoleAuthorized ? (
-          <LoginPortal
-            activeRole={activeRole}
-            students={students}
-            t={t}
-            onSuccess={handleLoginSuccess}
-          />
+          <div className="space-y-8">
+            <LoginPortal
+              activeRole={activeRole}
+              students={students}
+              t={t}
+              onSuccess={handleLoginSuccess}
+            />
+            {/* جدول الحصص متاح للجميع في الخارج باللغات الست */}
+            <SchedulePanel lang={lang} canEdit={false} />
+          </div>
         ) : (
           <>
             <div className="flex items-center justify-between bg-white px-5 py-3 rounded-2xl border border-slate-200 mb-6 shadow-sm">
