@@ -21,10 +21,13 @@ import {
   Globe,
   Trash2,
   CalendarPlus,
+  LogOut,
+  KeyRound,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Language = "ar" | "en" | "fr" | "de" | "es" | "tr";
+type Role = "admin" | "teacher" | "parent" | "student";
 
 const AVAILABLE_CLASSES = [
   "Nursery - Little Bees",
@@ -33,6 +36,14 @@ const AVAILABLE_CLASSES = [
   "KG3 - Pioneers",
 ];
 
+// رموز الدخول لكل بوابة
+const ACCESS_CODES: Record<Role, string> = {
+  admin: "TM-123A",
+  teacher: "teacher2026",
+  parent: "parent2026",
+  student: "kids2026",
+};
+
 const dict: Record<Language, {
   connected: string;
   admin: string;
@@ -40,6 +51,14 @@ const dict: Record<Language, {
   parent: string;
   student: string;
   loading: string;
+  loginTitle: string;
+  loginSubtitle: string;
+  selectRoleLabel: string;
+  selectChildLabel: string;
+  passcodePlaceholder: string;
+  loginBtn: string;
+  logoutBtn: string;
+  wrongPasscode: string;
   adminTitle: string;
   studentPlaceholder: string;
   vipOption: string;
@@ -85,6 +104,14 @@ const dict: Record<Language, {
     parent: "ولي الأمر",
     student: "الطالب",
     loading: "جاري تحميل البيانات الحية من السحابة...",
+    loginTitle: "بوابة الدخول الآمنة - Mido Kids Smart",
+    loginSubtitle: "اختر البوابة وأدخل رمز المرور للمتابعة",
+    selectRoleLabel: "نوع الحساب:",
+    selectChildLabel: "اختر اسم الطالب:",
+    passcodePlaceholder: "أدخل رمز المرور...",
+    loginBtn: "تسجيل الدخول",
+    logoutBtn: "خروج",
+    wrongPasscode: "رمز المرور غير صحيح، يرجى المحاولة مرة أخرى.",
     adminTitle: "إدارة اشتراكات الطلاب والفصول والحالات",
     studentPlaceholder: "اسم الطالب الجديد...",
     vipOption: "VIP Camera (مع الكاميرا)",
@@ -130,6 +157,14 @@ const dict: Record<Language, {
     parent: "Parent",
     student: "Student",
     loading: "Loading live cloud data...",
+    loginTitle: "Secure Portal Login - Mido Kids Smart",
+    loginSubtitle: "Select your role and enter your passcode to continue",
+    selectRoleLabel: "Account Role:",
+    selectChildLabel: "Select Student:",
+    passcodePlaceholder: "Enter passcode...",
+    loginBtn: "Sign In",
+    logoutBtn: "Logout",
+    wrongPasscode: "Incorrect passcode, please try again.",
     adminTitle: "Manage Student Subscriptions, Classes & Statuses",
     studentPlaceholder: "New student name...",
     vipOption: "VIP Camera (Live Stream)",
@@ -175,6 +210,14 @@ const dict: Record<Language, {
     parent: "Parent",
     student: "Élève",
     loading: "Chargement des données en direct...",
+    loginTitle: "Connexion Sécurisée - Mido Kids Smart",
+    loginSubtitle: "Choisissez votre rôle et entrez le code d'accès",
+    selectRoleLabel: "Rôle :",
+    selectChildLabel: "Choisir l'élève :",
+    passcodePlaceholder: "Code d'accès...",
+    loginBtn: "Se connecter",
+    logoutBtn: "Déconnexion",
+    wrongPasscode: "Code d'accès incorrect.",
     adminTitle: "Gestion des abonnements, classes et statuts",
     studentPlaceholder: "Nom du nouvel élève...",
     vipOption: "Caméra VIP (Direct)",
@@ -220,6 +263,14 @@ const dict: Record<Language, {
     parent: "Eltern",
     student: "Schüler",
     loading: "Live-Daten werden geladen...",
+    loginTitle: "Sicherer Login - Mido Kids Smart",
+    loginSubtitle: "Rolle wählen und Zugangscode eingeben",
+    selectRoleLabel: "Kontotyp:",
+    selectChildLabel: "Schüler auswählen:",
+    passcodePlaceholder: "Zugangscode eingeben...",
+    loginBtn: "Anmelden",
+    logoutBtn: "Abmelden",
+    wrongPasscode: "Falscher Zugangscode.",
     adminTitle: "Abonnements, Klassen & Status verwalten",
     studentPlaceholder: "Name des neuen Schülers...",
     vipOption: "VIP-Kamera (Live-Stream)",
@@ -265,6 +316,14 @@ const dict: Record<Language, {
     parent: "Padres",
     student: "Estudiante",
     loading: "Cargando datos en vivo...",
+    loginTitle: "Acceso Seguro - Mido Kids Smart",
+    loginSubtitle: "Seleccione su rol e ingrese el código de acceso",
+    selectRoleLabel: "Tipo de cuenta:",
+    selectChildLabel: "Seleccionar estudiante:",
+    passcodePlaceholder: "Código de acceso...",
+    loginBtn: "Iniciar sesión",
+    logoutBtn: "Salir",
+    wrongPasscode: "Código incorrecto.",
     adminTitle: "Gestión de suscripciones, clases y estados",
     studentPlaceholder: "Nombre del nuevo estudiante...",
     vipOption: "Cámara VIP (En vivo)",
@@ -310,6 +369,14 @@ const dict: Record<Language, {
     parent: "Veli",
     student: "Öğrenci",
     loading: "Canlı veriler yükleniyor...",
+    loginTitle: "Güvenli Giriş - Mido Kids Smart",
+    loginSubtitle: "Rolünüzü seçin ve erişim kodunu girin",
+    selectRoleLabel: "Hesap Türü:",
+    selectChildLabel: "Öğrenci Seçin:",
+    passcodePlaceholder: "Erişim kodu...",
+    loginBtn: "Giriş Yap",
+    logoutBtn: "Çıkış",
+    wrongPasscode: "Hatalı erişim kodu.",
     adminTitle: "Öğrenci Abonelikleri, Sınıflar ve Durum Yönetimi",
     studentPlaceholder: "Yeni öğrenci adı...",
     vipOption: "VIP Kamera (Canlı Yayın)",
@@ -385,9 +452,13 @@ const calculateRemainingDays = (student: Student): number => {
 
 export default function DashboardPage() {
   const [lang, setLang] = useState<Language>("ar");
-  const [activeRole, setActiveRole] = useState<"admin" | "teacher" | "parent" | "student">("admin");
-  const [loading, setLoading] = useState(true);
+  const [activeRole, setActiveRole] = useState<Role>("admin");
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState("");
+  const [loginError, setLoginError] = useState(false);
+  const [selectedStudentId, setSelectedStudentId] = useState<string>("");
 
+  const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<Student[]>([]);
   const [tasks, setTasks] = useState<BehavioralTask[]>([]);
   const [talents, setTalents] = useState<StudentTalent[]>([]);
@@ -424,6 +495,9 @@ export default function DashboardPage() {
         })
       );
       setStudents(syncedStudents);
+      if (syncedStudents.length > 0 && !selectedStudentId) {
+        setSelectedStudentId(syncedStudents[0].id);
+      }
     }
     if (tasksRes.data) setTasks(tasksRes.data);
     if (talentsRes.data) setTalents(talentsRes.data);
@@ -433,6 +507,23 @@ export default function DashboardPage() {
   useEffect(() => {
     fetchAllData();
   }, []);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passcodeInput.trim() === ACCESS_CODES[activeRole]) {
+      setIsAuthenticated(true);
+      setLoginError(false);
+      setPasscodeInput("");
+    } else {
+      setLoginError(true);
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setPasscodeInput("");
+    setLoginError(false);
+  };
 
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -547,11 +638,12 @@ export default function DashboardPage() {
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
+    const targetStudent = students.find((s) => s.id === selectedStudentId) || students[0];
     const { data, error } = await supabase
       .from("behavioral_tasks")
       .insert([
         {
-          student_name: students[0]?.full_name || "يوسف أحمد",
+          student_name: targetStudent?.full_name || "يوسف أحمد",
           title: newTaskTitle,
           completed_by_parent: false,
         },
@@ -579,11 +671,12 @@ export default function DashboardPage() {
   const handleAddTalent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTalentTitle.trim()) return;
+    const targetStudent = students.find((s) => s.id === selectedStudentId) || students[0];
     const { data, error } = await supabase
       .from("student_talents")
       .insert([
         {
-          student_name: students[0]?.full_name || "يوسف أحمد",
+          student_name: targetStudent?.full_name || "يوسف أحمد",
           title: newTalentTitle,
           media_type: "Art",
           likes: 1,
@@ -609,7 +702,7 @@ export default function DashboardPage() {
     }
   };
 
-  const activeParentStudent = students[0];
+  const activeParentStudent = students.find((s) => s.id === selectedStudentId) || students[0];
 
   return (
     <div dir={currentDir} className="min-h-screen bg-slate-50 text-slate-900 font-sans">
@@ -629,7 +722,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Globe className="w-4 h-4 text-amber-400" />
             {(["ar", "en", "fr", "de", "es", "tr"] as Language[]).map((l) => (
               <button
@@ -642,374 +735,477 @@ export default function DashboardPage() {
                 {l}
               </button>
             ))}
+
+            {isAuthenticated && (
+              <button
+                onClick={handleLogout}
+                className="ms-2 px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 flex items-center gap-1"
+              >
+                <LogOut className="w-3.5 h-3.5" /> {t.logoutBtn}
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-          {[
-            { id: "admin", label: t.admin, icon: Shield },
-            { id: "teacher", label: t.teacher, icon: BookOpen },
-            { id: "parent", label: t.parent, icon: Video },
-            { id: "student", label: t.student, icon: Sparkles },
-          ].map((role) => {
-            const Icon = role.icon;
-            const isSelected = activeRole === role.id;
-            return (
-              <button
-                key={role.id}
-                onClick={() => setActiveRole(role.id as "admin" | "teacher" | "parent" | "student")}
-                className={`flex items-center justify-center gap-2 p-4 rounded-2xl font-bold transition shadow-sm border ${
-                  isSelected
-                    ? "bg-blue-950 text-amber-400 border-amber-400 shadow-md"
-                    : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
-                }`}
-              >
-                <Icon className="w-5 h-5" />
-                <span>{role.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {!isAuthenticated ? (
+          <div className="max-w-md mx-auto bg-white p-8 rounded-3xl shadow-md border border-slate-200">
+            <div className="w-14 h-14 rounded-2xl bg-blue-950 text-amber-400 flex items-center justify-center mx-auto mb-4">
+              <KeyRound className="w-7 h-7" />
+            </div>
+            <h2 className="text-xl font-bold text-center text-blue-950 mb-1">{t.loginTitle}</h2>
+            <p className="text-xs text-center text-slate-500 mb-6">{t.loginSubtitle}</p>
 
-        {loading ? (
-          <div className="flex flex-col items-center justify-center py-20 text-blue-950">
-            <RefreshCw className="w-10 h-10 animate-spin text-amber-500 mb-3" />
-            <p className="font-semibold">{t.loading}</p>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-2">{t.selectRoleLabel}</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "admin", label: t.admin, icon: Shield },
+                    { id: "teacher", label: t.teacher, icon: BookOpen },
+                    { id: "parent", label: t.parent, icon: Video },
+                    { id: "student", label: t.student, icon: Sparkles },
+                  ].map((role) => {
+                    const Icon = role.icon;
+                    const selected = activeRole === role.id;
+                    return (
+                      <button
+                        type="button"
+                        key={role.id}
+                        onClick={() => {
+                          setActiveRole(role.id as Role);
+                          setLoginError(false);
+                        }}
+                        className={`flex items-center justify-center gap-1.5 p-3 rounded-xl text-xs font-bold border transition ${
+                          selected
+                            ? "bg-blue-950 text-amber-400 border-amber-400"
+                            : "bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300"
+                        }`}
+                      >
+                        <Icon className="w-4 h-4" />
+                        <span>{role.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {(activeRole === "parent" || activeRole === "student") && students.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t.selectChildLabel}</label>
+                  <select
+                    value={selectedStudentId}
+                    onChange={(e) => setSelectedStudentId(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
+                  >
+                    {students.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.full_name} ({st.class_name})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <input
+                  type="password"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder={t.passcodePlaceholder}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950 text-sm"
+                  required
+                />
+              </div>
+
+              {loginError && (
+                <p className="text-xs font-bold text-rose-600 text-center">{t.wrongPasscode}</p>
+              )}
+
+              <button
+                type="submit"
+                className="w-full bg-blue-950 text-amber-400 py-3 rounded-xl font-bold hover:bg-blue-900 transition shadow"
+              >
+                {t.loginBtn}
+              </button>
+            </form>
           </div>
         ) : (
           <>
-            {activeRole === "admin" && (
-              <div className="space-y-6">
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-                  <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                    <Users className="w-6 h-6 text-amber-500" />
-                    {t.adminTitle}
-                  </h2>
-
-                  <form onSubmit={handleAddStudent} className="flex flex-wrap gap-3 mb-6 bg-slate-50 p-4 rounded-xl">
-                    <input
-                      type="text"
-                      value={newStudentName}
-                      onChange={(e) => setNewStudentName(e.target.value)}
-                      placeholder={t.studentPlaceholder}
-                      className="flex-1 min-w-[200px] px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950"
-                    />
-                    <select
-                      value={newStudentClass}
-                      onChange={(e) => setNewStudentClass(e.target.value)}
-                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-medium"
-                    >
-                      {AVAILABLE_CLASSES.map((cls) => (
-                        <option key={cls} value={cls}>
-                          {cls}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={newStudentTier}
-                      onChange={(e) => setNewStudentTier(e.target.value as "basic" | "vip_camera")}
-                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-medium"
-                    >
-                      <option value="vip_camera">{t.vipOption}</option>
-                      <option value="basic">{t.basicOption}</option>
-                    </select>
-                    <button
-                      type="submit"
-                      className="bg-blue-950 text-amber-400 px-6 py-2 rounded-xl font-bold hover:bg-blue-900 flex items-center gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {t.addBtn}
-                    </button>
-                  </form>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="bg-slate-100 text-slate-700">
-                          <th className="p-3 text-start">{t.colStudent}</th>
-                          <th className="p-3 text-start">{t.colClass}</th>
-                          <th className="p-3 text-start">{t.colTier}</th>
-                          <th className="p-3 text-start">{t.colStatus}</th>
-                          <th className="p-3 text-start">{t.colDays}</th>
-                          <th className="p-3 text-start">{t.colActions}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {students.map((st) => {
-                          const remainingDays = calculateRemainingDays(st);
-                          return (
-                            <tr key={st.id} className="hover:bg-slate-50">
-                              <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
-                              <td className="p-3">
-                                <select
-                                  value={st.class_name}
-                                  onChange={(e) => updateStudentClass(st.id, e.target.value)}
-                                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-950 cursor-pointer"
-                                >
-                                  {!AVAILABLE_CLASSES.includes(st.class_name) && (
-                                    <option value={st.class_name}>{st.class_name}</option>
-                                  )}
-                                  {AVAILABLE_CLASSES.map((cls) => (
-                                    <option key={cls} value={cls}>
-                                      {cls}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                              <td className="p-3">
-                                <button
-                                  onClick={() => toggleStudentTier(st)}
-                                  title={t.changeTierBtn}
-                                  className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                                    st.subscription_tier === "vip_camera"
-                                      ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                                      : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                  }`}
-                                >
-                                  {st.subscription_tier === "vip_camera" ? "VIP Camera" : "Basic"}
-                                </button>
-                              </td>
-                              <td className="p-3">
-                                <button
-                                  onClick={() => toggleStudentStatus(st)}
-                                  className="cursor-pointer"
-                                >
-                                  {st.subscription_status === "active" && remainingDays > 0 ? (
-                                    <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full text-xs font-bold">
-                                      <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel}
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-full text-xs font-bold">
-                                      <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
-                                    </span>
-                                  )}
-                                </button>
-                              </td>
-                              <td className="p-3">
-                                <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-lg">
-                                  <button
-                                    type="button"
-                                    onClick={() => updateStudentDays(st.id, remainingDays - 1)}
-                                    className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
-                                  >
-                                    -
-                                  </button>
-                                  <span className="min-w-[52px] text-center text-xs font-bold text-blue-950">
-                                    {remainingDays} {t.daysLeft}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => updateStudentDays(st.id, remainingDays + 1)}
-                                    className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </td>
-                              <td className="p-3 flex flex-wrap gap-2">
-                                <button
-                                  onClick={() => updateStudentDays(st.id, remainingDays + 30)}
-                                  className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1"
-                                >
-                                  <CalendarPlus className="w-3 h-3" /> {t.renewBtn}
-                                </button>
-                                <button
-                                  onClick={() => toggleStudentTier(st)}
-                                  className="px-3 py-1 rounded-lg bg-blue-100 text-blue-900 text-xs font-semibold hover:bg-blue-200"
-                                >
-                                  {t.changeTierBtn}
-                                </button>
-                                <button
-                                  onClick={() => toggleStudentStatus(st)}
-                                  className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
-                                    st.subscription_status === "active"
-                                      ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                                      : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                  }`}
-                                >
-                                  {st.subscription_status === "active" ? (
-                                    <>
-                                      <Lock className="w-3 h-3" /> {t.suspendBtn}
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Unlock className="w-3 h-3" /> {t.activateBtn}
-                                    </>
-                                  )}
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteStudent(st.id)}
-                                  className="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-semibold hover:bg-rose-200 flex items-center gap-1"
-                                >
-                                  <Trash2 className="w-3 h-3" /> {t.deleteBtn}
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+            <div className="flex items-center justify-between bg-white px-5 py-3 rounded-2xl border border-slate-200 mb-6 shadow-sm">
+              <div className="flex items-center gap-2 font-bold text-blue-950">
+                <Shield className="w-5 h-5 text-amber-500" />
+                <span>
+                  {activeRole === "admin" && t.admin}
+                  {activeRole === "teacher" && t.teacher}
+                  {activeRole === "parent" && `${t.parent} - ${activeParentStudent?.full_name || ""}`}
+                  {activeRole === "student" && `${t.student} - ${activeParentStudent?.full_name || ""}`}
+                </span>
               </div>
-            )}
+              <button
+                onClick={handleLogout}
+                className="text-xs font-bold text-rose-600 hover:text-rose-700 flex items-center gap-1"
+              >
+                <LogOut className="w-4 h-4" /> {t.logoutBtn}
+              </button>
+            </div>
 
-            {activeRole === "teacher" && (
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-                <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                  <BookOpen className="w-6 h-6 text-amber-500" />
-                  {t.teacherTitle}
-                </h2>
-                <form onSubmit={handleAddTask} className="flex gap-3 mb-6">
-                  <input
-                    type="text"
-                    value={newTaskTitle}
-                    onChange={(e) => setNewTaskTitle(e.target.value)}
-                    placeholder={t.taskPlaceholder}
-                    className="flex-1 px-4 py-2 rounded-xl border border-slate-300"
-                  />
-                  <button
-                    type="submit"
-                    className="bg-blue-950 text-amber-400 px-6 py-2 rounded-xl font-bold hover:bg-blue-900"
-                  >
-                    {t.sendTaskBtn}
-                  </button>
-                </form>
-                <div className="space-y-3">
-                  {tasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className="p-4 rounded-xl border border-slate-200 flex items-center justify-between"
-                    >
-                      <div>
-                        <p className="font-bold text-blue-950">{task.title}</p>
-                        <p className="text-xs text-slate-500">{task.student_name}</p>
-                      </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-bold ${
-                          task.completed_by_parent
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {task.completed_by_parent ? t.taskDone : t.taskPending}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-20 text-blue-950">
+                <RefreshCw className="w-10 h-10 animate-spin text-amber-500 mb-3" />
+                <p className="font-semibold">{t.loading}</p>
               </div>
-            )}
+            ) : (
+              <>
+                {activeRole === "admin" && (
+                  <div className="space-y-6">
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                      <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                        <Users className="w-6 h-6 text-amber-500" />
+                        {t.adminTitle}
+                      </h2>
 
-            {activeRole === "parent" && (
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-                  <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                    <Video className="w-6 h-6 text-amber-500" />
-                    {t.liveTitle}
-                  </h2>
-                  {activeParentStudent?.subscription_status === "active" &&
-                  calculateRemainingDays(activeParentStudent) > 0 &&
-                  activeParentStudent?.subscription_tier === "vip_camera" ? (
-                    <div className="bg-blue-950 text-white rounded-xl p-6 text-center space-y-3">
-                      <div className="inline-flex items-center gap-2 bg-rose-600 px-3 py-1 rounded-full text-xs font-bold">
-                        <span className="w-2 h-2 bg-white rounded-full animate-ping"></span> LIVE STREAM
-                      </div>
-                      <p className="font-bold text-lg text-amber-400">
-                        {activeParentStudent.class_name} - {activeParentStudent.full_name}
-                      </p>
-                      <p className="text-xs text-blue-200">{t.liveDesc}</p>
-                    </div>
-                  ) : (
-                    <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center space-y-2">
-                      <Lock className="w-8 h-8 text-rose-600 mx-auto" />
-                      <p className="font-bold text-rose-900">{t.camLocked}</p>
-                      <p className="text-xs text-rose-700">{t.camLockedDesc}</p>
-                    </div>
-                  )}
-
-                  <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3">
-                    <Clock className="w-6 h-6 text-amber-600 shrink-0" />
-                    <div>
-                      <p className="font-bold text-sm text-blue-950">{t.prayerTitle}</p>
-                      <p className="text-xs text-slate-600">{t.prayerDesc}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-                  <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                    <Bell className="w-6 h-6 text-amber-500" />
-                    {t.parentTasksTitle}
-                  </h2>
-                  <div className="space-y-3">
-                    {tasks.map((task) => (
-                      <button
-                        key={task.id}
-                        onClick={() => toggleTaskComplete(task)}
-                        className={`w-full text-start p-4 rounded-xl border transition flex items-center justify-between ${
-                          task.completed_by_parent
-                            ? "bg-emerald-50 border-emerald-300 text-emerald-950"
-                            : "bg-slate-50 border-slate-200 hover:border-blue-400"
-                        }`}
-                      >
-                        <span className="font-semibold">{task.title}</span>
-                        <CheckCircle2
-                          className={`w-6 h-6 ${
-                            task.completed_by_parent ? "text-emerald-600" : "text-slate-300"
-                          }`}
+                      <form onSubmit={handleAddStudent} className="flex flex-wrap gap-3 mb-6 bg-slate-50 p-4 rounded-xl">
+                        <input
+                          type="text"
+                          value={newStudentName}
+                          onChange={(e) => setNewStudentName(e.target.value)}
+                          placeholder={t.studentPlaceholder}
+                          className="flex-1 min-w-[200px] px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950"
                         />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+                        <select
+                          value={newStudentClass}
+                          onChange={(e) => setNewStudentClass(e.target.value)}
+                          className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-medium"
+                        >
+                          {AVAILABLE_CLASSES.map((cls) => (
+                            <option key={cls} value={cls}>
+                              {cls}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={newStudentTier}
+                          onChange={(e) => setNewStudentTier(e.target.value as "basic" | "vip_camera")}
+                          className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-medium"
+                        >
+                          <option value="vip_camera">{t.vipOption}</option>
+                          <option value="basic">{t.basicOption}</option>
+                        </select>
+                        <button
+                          type="submit"
+                          className="bg-blue-950 text-amber-400 px-6 py-2 rounded-xl font-bold hover:bg-blue-900 flex items-center gap-2"
+                        >
+                          <Plus className="w-4 h-4" />
+                          {t.addBtn}
+                        </button>
+                      </form>
 
-            {activeRole === "student" && (
-              <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-                <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-                  <Sparkles className="w-6 h-6 text-amber-500" />
-                  {t.talentTitle}
-                </h2>
-
-                <form onSubmit={handleAddTalent} className="flex gap-3 mb-6">
-                  <input
-                    type="text"
-                    value={newTalentTitle}
-                    onChange={(e) => setNewTalentTitle(e.target.value)}
-                    placeholder={t.talentPlaceholder}
-                    className="flex-1 px-4 py-2 rounded-xl border border-slate-300"
-                  />
-                  <button
-                    type="submit"
-                    className="bg-amber-400 text-blue-950 px-6 py-2 rounded-xl font-bold hover:bg-amber-300"
-                  >
-                    {t.publishTalentBtn}
-                  </button>
-                </form>
-
-                <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
-                  {talents.map((item) => (
-                    <div key={item.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
-                      <span className="inline-block px-3 py-1 rounded-full bg-blue-950 text-amber-400 text-xs font-bold">
-                        {item.media_type}
-                      </span>
-                      <h3 className="font-bold text-blue-950">{item.title}</h3>
-                      <p className="text-xs text-slate-600">
-                        {t.creatorLabel} {item.student_name}
-                      </p>
-                      <button
-                        onClick={() => handleLikeTalent(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold hover:bg-rose-200"
-                      >
-                        <Heart className="w-4 h-4 fill-rose-600" /> {t.likeBtn} ({item.likes})
-                      </button>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="bg-slate-100 text-slate-700">
+                              <th className="p-3 text-start">{t.colStudent}</th>
+                              <th className="p-3 text-start">{t.colClass}</th>
+                              <th className="p-3 text-start">{t.colTier}</th>
+                              <th className="p-3 text-start">{t.colStatus}</th>
+                              <th className="p-3 text-start">{t.colDays}</th>
+                              <th className="p-3 text-start">{t.colActions}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {students.map((st) => {
+                              const remainingDays = calculateRemainingDays(st);
+                              return (
+                                <tr key={st.id} className="hover:bg-slate-50">
+                                  <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
+                                  <td className="p-3">
+                                    <select
+                                      value={st.class_name}
+                                      onChange={(e) => updateStudentClass(st.id, e.target.value)}
+                                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-950 cursor-pointer"
+                                    >
+                                      {!AVAILABLE_CLASSES.includes(st.class_name) && (
+                                        <option value={st.class_name}>{st.class_name}</option>
+                                      )}
+                                      {AVAILABLE_CLASSES.map((cls) => (
+                                        <option key={cls} value={cls}>
+                                          {cls}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td className="p-3">
+                                    <button
+                                      onClick={() => toggleStudentTier(st)}
+                                      title={t.changeTierBtn}
+                                      className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                                        st.subscription_tier === "vip_camera"
+                                          ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                          : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                                      }`}
+                                    >
+                                      {st.subscription_tier === "vip_camera" ? "VIP Camera" : "Basic"}
+                                    </button>
+                                  </td>
+                                  <td className="p-3">
+                                    <button
+                                      onClick={() => toggleStudentStatus(st)}
+                                      className="cursor-pointer"
+                                    >
+                                      {st.subscription_status === "active" && remainingDays > 0 ? (
+                                        <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full text-xs font-bold">
+                                          <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel}
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-full text-xs font-bold">
+                                          <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
+                                        </span>
+                                      )}
+                                    </button>
+                                  </td>
+                                  <td className="p-3">
+                                    <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-lg">
+                                      <button
+                                        type="button"
+                                        onClick={() => updateStudentDays(st.id, remainingDays - 1)}
+                                        className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                      >
+                                        -
+                                      </button>
+                                      <span className="min-w-[52px] text-center text-xs font-bold text-blue-950">
+                                        {remainingDays} {t.daysLeft}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => updateStudentDays(st.id, remainingDays + 1)}
+                                        className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  </td>
+                                  <td className="p-3 flex flex-wrap gap-2">
+                                    <button
+                                      onClick={() => updateStudentDays(st.id, remainingDays + 30)}
+                                      className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1"
+                                    >
+                                      <CalendarPlus className="w-3 h-3" /> {t.renewBtn}
+                                    </button>
+                                    <button
+                                      onClick={() => toggleStudentTier(st)}
+                                      className="px-3 py-1 rounded-lg bg-blue-100 text-blue-900 text-xs font-semibold hover:bg-blue-200"
+                                    >
+                                      {t.changeTierBtn}
+                                    </button>
+                                    <button
+                                      onClick={() => toggleStudentStatus(st)}
+                                      className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                                        st.subscription_status === "active"
+                                          ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                          : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                      }`}
+                                    >
+                                      {st.subscription_status === "active" ? (
+                                        <>
+                                          <Lock className="w-3 h-3" /> {t.suspendBtn}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Unlock className="w-3 h-3" /> {t.activateBtn}
+                                        </>
+                                      )}
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteStudent(st.id)}
+                                      className="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-semibold hover:bg-rose-200 flex items-center gap-1"
+                                    >
+                                      <Trash2 className="w-3 h-3" /> {t.deleteBtn}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
+                )}
+
+                {activeRole === "teacher" && (
+                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                      <BookOpen className="w-6 h-6 text-amber-500" />
+                      {t.teacherTitle}
+                    </h2>
+                    <form onSubmit={handleAddTask} className="flex flex-wrap gap-3 mb-6">
+                      <select
+                        value={selectedStudentId}
+                        onChange={(e) => setSelectedStudentId(e.target.value)}
+                        className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-semibold text-sm"
+                      >
+                        {students.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.full_name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={newTaskTitle}
+                        onChange={(e) => setNewTaskTitle(e.target.value)}
+                        placeholder={t.taskPlaceholder}
+                        className="flex-1 min-w-[200px] px-4 py-2 rounded-xl border border-slate-300"
+                      />
+                      <button
+                        type="submit"
+                        className="bg-blue-950 text-amber-400 px-6 py-2 rounded-xl font-bold hover:bg-blue-900"
+                      >
+                        {t.sendTaskBtn}
+                      </button>
+                    </form>
+                    <div className="space-y-3">
+                      {tasks.map((task) => (
+                        <div
+                          key={task.id}
+                          className="p-4 rounded-xl border border-slate-200 flex items-center justify-between"
+                        >
+                          <div>
+                            <p className="font-bold text-blue-950">{task.title}</p>
+                            <p className="text-xs text-slate-500">{task.student_name}</p>
+                          </div>
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-bold ${
+                              task.completed_by_parent
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {task.completed_by_parent ? t.taskDone : t.taskPending}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {activeRole === "parent" && (
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                      <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                        <Video className="w-6 h-6 text-amber-500" />
+                        {t.liveTitle}
+                      </h2>
+                      {activeParentStudent?.subscription_status === "active" &&
+                      calculateRemainingDays(activeParentStudent) > 0 &&
+                      activeParentStudent?.subscription_tier === "vip_camera" ? (
+                        <div className="bg-blue-950 text-white rounded-xl p-6 text-center space-y-3">
+                          <div className="inline-flex items-center gap-2 bg-rose-600 px-3 py-1 rounded-full text-xs font-bold">
+                            <span className="w-2 h-2 bg-white rounded-full animate-ping"></span> LIVE STREAM
+                          </div>
+                          <p className="font-bold text-lg text-amber-400">
+                            {activeParentStudent.class_name} - {activeParentStudent.full_name}
+                          </p>
+                          <p className="text-xs text-blue-200">{t.liveDesc}</p>
+                        </div>
+                      ) : (
+                        <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center space-y-2">
+                          <Lock className="w-8 h-8 text-rose-600 mx-auto" />
+                          <p className="font-bold text-rose-900">{t.camLocked}</p>
+                          <p className="text-xs text-rose-700">{t.camLockedDesc}</p>
+                        </div>
+                      )}
+
+                      <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3">
+                        <Clock className="w-6 h-6 text-amber-600 shrink-0" />
+                        <div>
+                          <p className="font-bold text-sm text-blue-950">{t.prayerTitle}</p>
+                          <p className="text-xs text-slate-600">{t.prayerDesc}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                      <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                        <Bell className="w-6 h-6 text-amber-500" />
+                        {t.parentTasksTitle}
+                      </h2>
+                      <div className="space-y-3">
+                        {tasks
+                          .filter(
+                            (task) =>
+                              !activeParentStudent || task.student_name === activeParentStudent.full_name
+                          )
+                          .map((task) => (
+                            <button
+                              key={task.id}
+                              onClick={() => toggleTaskComplete(task)}
+                              className={`w-full text-start p-4 rounded-xl border transition flex items-center justify-between ${
+                                task.completed_by_parent
+                                  ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                                  : "bg-slate-50 border-slate-200 hover:border-blue-400"
+                              }`}
+                            >
+                              <span className="font-semibold">{task.title}</span>
+                              <CheckCircle2
+                                className={`w-6 h-6 ${
+                                  task.completed_by_parent ? "text-emerald-600" : "text-slate-300"
+                                }`}
+                              />
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeRole === "student" && (
+                  <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
+                      <Sparkles className="w-6 h-6 text-amber-500" />
+                      {t.talentTitle}
+                    </h2>
+
+                    <form onSubmit={handleAddTalent} className="flex gap-3 mb-6">
+                      <input
+                        type="text"
+                        value={newTalentTitle}
+                        onChange={(e) => setNewTalentTitle(e.target.value)}
+                        placeholder={t.talentPlaceholder}
+                        className="flex-1 px-4 py-2 rounded-xl border border-slate-300"
+                      />
+                      <button
+                        type="submit"
+                        className="bg-amber-400 text-blue-950 px-6 py-2 rounded-xl font-bold hover:bg-amber-300"
+                      >
+                        {t.publishTalentBtn}
+                      </button>
+                    </form>
+
+                    <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
+                      {talents.map((item) => (
+                        <div key={item.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
+                          <span className="inline-block px-3 py-1 rounded-full bg-blue-950 text-amber-400 text-xs font-bold">
+                            {item.media_type}
+                          </span>
+                          <h3 className="font-bold text-blue-950">{item.title}</h3>
+                          <p className="text-xs text-slate-600">
+                            {t.creatorLabel} {item.student_name}
+                          </p>
+                          <button
+                            onClick={() => handleLikeTalent(item)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold hover:bg-rose-200"
+                          >
+                            <Heart className="w-4 h-4 fill-rose-600" /> {t.likeBtn} ({item.likes})
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
