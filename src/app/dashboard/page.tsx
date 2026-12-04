@@ -19,6 +19,7 @@ import {
   Heart,
   Clock,
   Globe,
+  Trash2,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -47,6 +48,8 @@ const dict: Record<Language, {
   changeTierBtn: string;
   suspendBtn: string;
   activateBtn: string;
+  deleteBtn: string;
+  confirmDelete: string;
   teacherTitle: string;
   taskPlaceholder: string;
   sendTaskBtn: string;
@@ -88,6 +91,8 @@ const dict: Record<Language, {
     changeTierBtn: "تغيير الباقة",
     suspendBtn: "إيقاف",
     activateBtn: "تفعيل",
+    deleteBtn: "حذف",
+    confirmDelete: "هل أنت متأكد من حذف هذا الطالب نهائياً من قاعدة البيانات؟",
     teacherTitle: "إرسال مهام الشراكة التربوية للبيت",
     taskPlaceholder: "اكتب مهمة سلوكية أو تربوية جديدة للطالب...",
     sendTaskBtn: "إرسال لولي الأمر",
@@ -129,6 +134,8 @@ const dict: Record<Language, {
     changeTierBtn: "Switch Plan",
     suspendBtn: "Suspend",
     activateBtn: "Activate",
+    deleteBtn: "Delete",
+    confirmDelete: "Are you sure you want to permanently delete this student?",
     teacherTitle: "Send Home-School Behavioral Tasks",
     taskPlaceholder: "Write a new behavioral or educational task...",
     sendTaskBtn: "Send to Parent",
@@ -170,6 +177,8 @@ const dict: Record<Language, {
     changeTierBtn: "Changer forfait",
     suspendBtn: "Suspendre",
     activateBtn: "Activer",
+    deleteBtn: "Supprimer",
+    confirmDelete: "Voulez-vous vraiment supprimer définitivement cet élève ?",
     teacherTitle: "Envoyer des tâches éducatives à la maison",
     taskPlaceholder: "Écrire une nouvelle tâche éducative...",
     sendTaskBtn: "Envoyer",
@@ -211,6 +220,8 @@ const dict: Record<Language, {
     changeTierBtn: "Paket ändern",
     suspendBtn: "Sperren",
     activateBtn: "Aktivieren",
+    deleteBtn: "Löschen",
+    confirmDelete: "Möchten Sie diesen Schüler wirklich dauerhaft löschen?",
     teacherTitle: "Erziehungsaufgaben nach Hause senden",
     taskPlaceholder: "Neue Aufgabe eingeben...",
     sendTaskBtn: "Senden",
@@ -252,6 +263,8 @@ const dict: Record<Language, {
     changeTierBtn: "Cambiar plan",
     suspendBtn: "Suspender",
     activateBtn: "Activar",
+    deleteBtn: "Eliminar",
+    confirmDelete: "¿Estás seguro de eliminar permanentemente a este estudiante?",
     teacherTitle: "Enviar tareas educativas al hogar",
     taskPlaceholder: "Escribe una nueva tarea educativa...",
     sendTaskBtn: "Enviar",
@@ -293,6 +306,8 @@ const dict: Record<Language, {
     changeTierBtn: "Paketi Değiştir",
     suspendBtn: "Durdur",
     activateBtn: "Aktifleştir",
+    deleteBtn: "Sil",
+    confirmDelete: "Bu öğrenciyi kalıcı olarak silmek istediğinizden emin misiniz?",
     teacherTitle: "Eve Eğitici Görevler Gönder",
     taskPlaceholder: "Yeni bir davranış veya eğitim görevi yazın...",
     sendTaskBtn: "Veliye Gönder",
@@ -419,6 +434,15 @@ export default function DashboardPage() {
       setStudents(
         students.map((s) => (s.id === student.id ? { ...s, subscription_tier: newTier } : s))
       );
+    }
+  };
+
+  const handleDeleteStudent = async (studentId: string) => {
+    if (!window.confirm(t.confirmDelete)) return;
+    const { error } = await supabase.from("students").delete().eq("id", studentId);
+
+    if (!error) {
+      setStudents(students.filter((s) => s.id !== studentId));
     }
   };
 
@@ -640,7 +664,7 @@ export default function DashboardPage() {
                                 onClick={() => toggleStudentStatus(st)}
                                 className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
                                   st.subscription_status === "active"
-                                    ? "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                                    ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
                                     : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
                                 }`}
                               >
@@ -653,6 +677,12 @@ export default function DashboardPage() {
                                     <Unlock className="w-3 h-3" /> {t.activateBtn}
                                   </>
                                 )}
+                              </button>
+                              <button
+                                onClick={() => handleDeleteStudent(st.id)}
+                                className="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-semibold hover:bg-rose-200 flex items-center gap-1"
+                              >
+                                <Trash2 className="w-3 h-3" /> {t.deleteBtn}
                               </button>
                             </td>
                           </tr>
