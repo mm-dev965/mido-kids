@@ -8,6 +8,7 @@ import {
   Sparkles,
   PlayCircle,
   BellRing,
+  CalendarDays,
   Globe,
   ShieldCheck,
   Users,
@@ -17,9 +18,46 @@ import {
 } from 'lucide-react';
 import { languages, translations, LangCode } from './lib/translations';
 
+const scheduleCardDict: Record<
+  LangCode,
+  { title: string; desc: string; badge: string }
+> = {
+  ar: {
+    title: 'جدول الحصص الدراسية',
+    desc: 'استعراض الجدول الأسبوعي للحصص والأنشطة التربوية لكل فصل دراسي.',
+    badge: 'متاح للجميع',
+  },
+  en: {
+    title: 'Weekly Class Schedule',
+    desc: 'View the weekly timetable of lessons and educational activities for each class.',
+    badge: 'Public',
+  },
+  fr: {
+    title: 'Emploi du Temps des Cours',
+    desc: 'Consultez le programme hebdomadaire des cours et activités éducatives par classe.',
+    badge: 'Public',
+  },
+  de: {
+    title: 'Wöchentlicher Stundenplan',
+    desc: 'Sehen Sie den wöchentlichen Stunden- und Aktivitätenplan für jede Klasse ein.',
+    badge: 'Öffentlich',
+  },
+  es: {
+    title: 'Horario Semanal de Clases',
+    desc: 'Consulta el horario semanal de clases y actividades educativas de cada grupo.',
+    badge: 'Público',
+  },
+  tr: {
+    title: 'Haftalık Ders Programı',
+    desc: 'Her sınıf için haftalık ders ve eğitim etkinlikleri programını inceleyin.',
+    badge: 'Herkese Açık',
+  },
+};
+
 export default function HomePage() {
   const [lang, setLang] = useState<LangCode>('ar');
   const t = translations[lang];
+  const sCard = scheduleCardDict[lang];
   const currentDir = languages.find((l) => l.code === lang)?.dir || 'rtl';
 
   return (
@@ -98,7 +136,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Exceptional Features Section */}
+      {/* Exceptional Features Section (6 Balanced Cards) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <h3 className="text-2xl md:text-3xl font-extrabold text-center text-blue-950 mb-10">
           {t.featuresTitle}
@@ -130,6 +168,16 @@ export default function HomePage() {
             title={t.f5Title}
             desc={t.f5Desc}
           />
+          <Link href="/dashboard#schedule" className="block group">
+            <FeatureCard
+              icon={<CalendarDays className="w-7 h-7 text-amber-600" />}
+              title={sCard.title}
+              desc={sCard.desc}
+              badge={sCard.badge}
+              badgeColor="bg-emerald-100 text-emerald-800"
+              highlight
+            />
+          </Link>
         </div>
       </section>
 
@@ -201,16 +249,28 @@ function FeatureCard({
   title,
   desc,
   badge,
+  badgeColor = 'bg-red-100 text-red-700',
+  highlight = false,
 }: {
   icon: React.ReactNode;
   title: string;
   desc: string;
   badge?: string;
+  badgeColor?: string;
+  highlight?: boolean;
 }) {
   return (
-    <div className="bg-white p-6 rounded-2xl border border-amber-100 shadow-sm hover:shadow-md transition relative">
+    <div
+      className={`bg-white p-6 rounded-2xl border shadow-sm hover:shadow-md transition relative h-full ${
+        highlight
+          ? 'border-amber-300 group-hover:border-blue-950 cursor-pointer'
+          : 'border-amber-100'
+      }`}
+    >
       {badge && (
-        <span className="absolute top-4 end-4 bg-red-100 text-red-700 text-xs font-extrabold px-2.5 py-0.5 rounded-full">
+        <span
+          className={`absolute top-4 end-4 text-xs font-extrabold px-2.5 py-0.5 rounded-full ${badgeColor}`}
+        >
           {badge}
         </span>
       )}
