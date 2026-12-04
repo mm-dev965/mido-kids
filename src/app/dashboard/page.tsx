@@ -23,6 +23,8 @@ import {
   CalendarPlus,
   LogOut,
   KeyRound,
+  Copy,
+  Check,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -36,12 +38,16 @@ const AVAILABLE_CLASSES = [
   "KG3 - Pioneers",
 ];
 
-// رموز الدخول لكل بوابة
-const ACCESS_CODES: Record<Role, string> = {
+// رموز الدخول للإدارة والمعلمين بصيغة TM-رقمA
+const STAFF_CODES = {
   admin: "TM-123A",
-  teacher: "teacher2026",
-  parent: "parent2026",
-  student: "kids2026",
+  teacher: "TM-456A",
+};
+
+// توليد كود الطالب تلقائياً بصيغة TM-رقمA
+const generateStudentCode = (): string => {
+  const randomNum = Math.floor(1000 + Math.random() * 9000);
+  return `TM-${randomNum}A`;
 };
 
 const dict: Record<Language, {
@@ -54,8 +60,8 @@ const dict: Record<Language, {
   loginTitle: string;
   loginSubtitle: string;
   selectRoleLabel: string;
-  selectChildLabel: string;
   passcodePlaceholder: string;
+  studentCodePlaceholder: string;
   loginBtn: string;
   logoutBtn: string;
   wrongPasscode: string;
@@ -65,6 +71,7 @@ const dict: Record<Language, {
   basicOption: string;
   addBtn: string;
   colStudent: string;
+  colCode: string;
   colClass: string;
   colTier: string;
   colStatus: string;
@@ -105,19 +112,20 @@ const dict: Record<Language, {
     student: "الطالب",
     loading: "جاري تحميل البيانات الحية من السحابة...",
     loginTitle: "بوابة الدخول الآمنة - Mido Kids Smart",
-    loginSubtitle: "اختر البوابة وأدخل رمز المرور للمتابعة",
+    loginSubtitle: "اختر البوابة وأدخل رمز الدخول الخاص بك للمتابعة",
     selectRoleLabel: "نوع الحساب:",
-    selectChildLabel: "اختر اسم الطالب:",
-    passcodePlaceholder: "أدخل رمز المرور...",
+    passcodePlaceholder: "أدخل رمز المرور (مثال: TM-123A)...",
+    studentCodePlaceholder: "أدخل كود الطالب الخاص (مثال: TM-4821A)...",
     loginBtn: "تسجيل الدخول",
     logoutBtn: "خروج",
-    wrongPasscode: "رمز المرور غير صحيح، يرجى المحاولة مرة أخرى.",
-    adminTitle: "إدارة اشتراكات الطلاب والفصول والحالات",
+    wrongPasscode: "رمز الدخول غير صحيح، يرجى التأكد والمحاولة مرة أخرى.",
+    adminTitle: "إدارة اشتراكات الطلاب والفصول والأكواد",
     studentPlaceholder: "اسم الطالب الجديد...",
     vipOption: "VIP Camera (مع الكاميرا)",
     basicOption: "Basic (الباقة الأساسية)",
     addBtn: "إضافة وحفظ",
     colStudent: "الطالب",
+    colCode: "كود الدخول",
     colClass: "الفصل",
     colTier: "الباقة",
     colStatus: "حالة الاشتراك",
@@ -158,19 +166,20 @@ const dict: Record<Language, {
     student: "Student",
     loading: "Loading live cloud data...",
     loginTitle: "Secure Portal Login - Mido Kids Smart",
-    loginSubtitle: "Select your role and enter your passcode to continue",
+    loginSubtitle: "Select your role and enter your personal access code",
     selectRoleLabel: "Account Role:",
-    selectChildLabel: "Select Student:",
-    passcodePlaceholder: "Enter passcode...",
+    passcodePlaceholder: "Enter passcode (e.g. TM-123A)...",
+    studentCodePlaceholder: "Enter student code (e.g. TM-4821A)...",
     loginBtn: "Sign In",
     logoutBtn: "Logout",
-    wrongPasscode: "Incorrect passcode, please try again.",
-    adminTitle: "Manage Student Subscriptions, Classes & Statuses",
+    wrongPasscode: "Invalid access code, please check and try again.",
+    adminTitle: "Manage Student Subscriptions, Classes & Access Codes",
     studentPlaceholder: "New student name...",
     vipOption: "VIP Camera (Live Stream)",
     basicOption: "Basic Plan",
     addBtn: "Add & Save",
     colStudent: "Student",
+    colCode: "Access Code",
     colClass: "Class",
     colTier: "Plan",
     colStatus: "Subscription Status",
@@ -211,19 +220,20 @@ const dict: Record<Language, {
     student: "Élève",
     loading: "Chargement des données en direct...",
     loginTitle: "Connexion Sécurisée - Mido Kids Smart",
-    loginSubtitle: "Choisissez votre rôle et entrez le code d'accès",
+    loginSubtitle: "Choisissez votre rôle et entrez votre code d'accès",
     selectRoleLabel: "Rôle :",
-    selectChildLabel: "Choisir l'élève :",
-    passcodePlaceholder: "Code d'accès...",
+    passcodePlaceholder: "Code d'accès (ex: TM-123A)...",
+    studentCodePlaceholder: "Code de l'élève (ex: TM-4821A)...",
     loginBtn: "Se connecter",
     logoutBtn: "Déconnexion",
     wrongPasscode: "Code d'accès incorrect.",
-    adminTitle: "Gestion des abonnements, classes et statuts",
+    adminTitle: "Gestion des abonnements, classes et codes",
     studentPlaceholder: "Nom du nouvel élève...",
     vipOption: "Caméra VIP (Direct)",
     basicOption: "Forfait Basique",
     addBtn: "Ajouter",
     colStudent: "Élève",
+    colCode: "Code d'accès",
     colClass: "Classe",
     colTier: "Forfait",
     colStatus: "Statut",
@@ -266,17 +276,18 @@ const dict: Record<Language, {
     loginTitle: "Sicherer Login - Mido Kids Smart",
     loginSubtitle: "Rolle wählen und Zugangscode eingeben",
     selectRoleLabel: "Kontotyp:",
-    selectChildLabel: "Schüler auswählen:",
-    passcodePlaceholder: "Zugangscode eingeben...",
+    passcodePlaceholder: "Zugangscode (z.B. TM-123A)...",
+    studentCodePlaceholder: "Schülercode (z.B. TM-4821A)...",
     loginBtn: "Anmelden",
     logoutBtn: "Abmelden",
     wrongPasscode: "Falscher Zugangscode.",
-    adminTitle: "Abonnements, Klassen & Status verwalten",
+    adminTitle: "Abonnements, Klassen & Zugangscodes verwalten",
     studentPlaceholder: "Name des neuen Schülers...",
     vipOption: "VIP-Kamera (Live-Stream)",
     basicOption: "Basis-Paket",
     addBtn: "Hinzufügen",
     colStudent: "Schüler",
+    colCode: "Zugangscode",
     colClass: "Klasse",
     colTier: "Paket",
     colStatus: "Status",
@@ -317,19 +328,20 @@ const dict: Record<Language, {
     student: "Estudiante",
     loading: "Cargando datos en vivo...",
     loginTitle: "Acceso Seguro - Mido Kids Smart",
-    loginSubtitle: "Seleccione su rol e ingrese el código de acceso",
+    loginSubtitle: "Seleccione su rol e ingrese su código de acceso",
     selectRoleLabel: "Tipo de cuenta:",
-    selectChildLabel: "Seleccionar estudiante:",
-    passcodePlaceholder: "Código de acceso...",
+    passcodePlaceholder: "Código de acceso (ej: TM-123A)...",
+    studentCodePlaceholder: "Código del estudiante (ej: TM-4821A)...",
     loginBtn: "Iniciar sesión",
     logoutBtn: "Salir",
     wrongPasscode: "Código incorrecto.",
-    adminTitle: "Gestión de suscripciones, clases y estados",
+    adminTitle: "Gestión de suscripciones, clases y códigos",
     studentPlaceholder: "Nombre del nuevo estudiante...",
     vipOption: "Cámara VIP (En vivo)",
     basicOption: "Plan Básico",
     addBtn: "Agregar",
     colStudent: "Estudiante",
+    colCode: "Código",
     colClass: "Clase",
     colTier: "Plan",
     colStatus: "Estado",
@@ -370,19 +382,20 @@ const dict: Record<Language, {
     student: "Öğrenci",
     loading: "Canlı veriler yükleniyor...",
     loginTitle: "Güvenli Giriş - Mido Kids Smart",
-    loginSubtitle: "Rolünüzü seçin ve erişim kodunu girin",
+    loginSubtitle: "Rolünüzü seçin ve kişisel erişim kodunuzu girin",
     selectRoleLabel: "Hesap Türü:",
-    selectChildLabel: "Öğrenci Seçin:",
-    passcodePlaceholder: "Erişim kodu...",
+    passcodePlaceholder: "Erişim kodu (Örn: TM-123A)...",
+    studentCodePlaceholder: "Öğrenci kodu (Örn: TM-4821A)...",
     loginBtn: "Giriş Yap",
     logoutBtn: "Çıkış",
     wrongPasscode: "Hatalı erişim kodu.",
-    adminTitle: "Öğrenci Abonelikleri, Sınıflar ve Durum Yönetimi",
+    adminTitle: "Öğrenci Abonelikleri, Sınıflar ve Erişim Kodları",
     studentPlaceholder: "Yeni öğrenci adı...",
     vipOption: "VIP Kamera (Canlı Yayın)",
     basicOption: "Temel Paket",
     addBtn: "Ekle ve Kaydet",
     colStudent: "Öğrenci",
+    colCode: "Erişim Kodu",
     colClass: "Sınıf",
     colTier: "Paket",
     colStatus: "Abonelik Durumu",
@@ -424,6 +437,7 @@ interface Student {
   subscription_tier: "basic" | "vip_camera";
   subscription_status: "active" | "suspended";
   expires_in_days: number;
+  access_code?: string;
   created_at?: string;
 }
 
@@ -457,6 +471,7 @@ export default function DashboardPage() {
   const [passcodeInput, setPasscodeInput] = useState("");
   const [loginError, setLoginError] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<Student[]>([]);
@@ -484,14 +499,22 @@ export default function DashboardPage() {
       const syncedStudents: Student[] = await Promise.all(
         (studentsRes.data as Student[]).map(async (st) => {
           const remaining = calculateRemainingDays(st);
-          if (remaining === 0 && st.subscription_status === "active") {
+          let updatedSt = { ...st };
+
+          if (!updatedSt.access_code || !updatedSt.access_code.startsWith("TM-")) {
+            const generated = generateStudentCode();
+            await supabase.from("students").update({ access_code: generated }).eq("id", st.id);
+            updatedSt.access_code = generated;
+          }
+
+          if (remaining === 0 && updatedSt.subscription_status === "active") {
             await supabase
               .from("students")
               .update({ subscription_status: "suspended" })
               .eq("id", st.id);
-            return { ...st, subscription_status: "suspended" };
+            updatedSt.subscription_status = "suspended";
           }
-          return st;
+          return updatedSt;
         })
       );
       setStudents(syncedStudents);
@@ -510,13 +533,36 @@ export default function DashboardPage() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcodeInput.trim() === ACCESS_CODES[activeRole]) {
+    const entered = passcodeInput.trim().toUpperCase();
+
+    if (activeRole === "admin" && entered === STAFF_CODES.admin) {
       setIsAuthenticated(true);
       setLoginError(false);
       setPasscodeInput("");
-    } else {
-      setLoginError(true);
+      return;
     }
+
+    if (activeRole === "teacher" && entered === STAFF_CODES.teacher) {
+      setIsAuthenticated(true);
+      setLoginError(false);
+      setPasscodeInput("");
+      return;
+    }
+
+    if (activeRole === "parent" || activeRole === "student") {
+      const matchedStudent = students.find(
+        (s) => s.access_code && s.access_code.toUpperCase() === entered
+      );
+      if (matchedStudent) {
+        setSelectedStudentId(matchedStudent.id);
+        setIsAuthenticated(true);
+        setLoginError(false);
+        setPasscodeInput("");
+        return;
+      }
+    }
+
+    setLoginError(true);
   };
 
   const handleLogout = () => {
@@ -525,9 +571,16 @@ export default function DashboardPage() {
     setLoginError(false);
   };
 
+  const handleCopyCode = (id: string, code: string) => {
+    navigator.clipboard.writeText(code);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
   const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStudentName.trim()) return;
+    const newCode = generateStudentCode();
     const { data, error } = await supabase
       .from("students")
       .insert([
@@ -537,6 +590,7 @@ export default function DashboardPage() {
           subscription_tier: newStudentTier,
           subscription_status: "active",
           expires_in_days: 30,
+          access_code: newCode,
         },
       ])
       .select();
@@ -776,6 +830,7 @@ export default function DashboardPage() {
                         onClick={() => {
                           setActiveRole(role.id as Role);
                           setLoginError(false);
+                          setPasscodeInput("");
                         }}
                         className={`flex items-center justify-center gap-1.5 p-3 rounded-xl text-xs font-bold border transition ${
                           selected
@@ -791,30 +846,17 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {(activeRole === "parent" || activeRole === "student") && students.length > 0 && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">{t.selectChildLabel}</label>
-                  <select
-                    value={selectedStudentId}
-                    onChange={(e) => setSelectedStudentId(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold"
-                  >
-                    {students.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.full_name} ({st.class_name})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
               <div>
                 <input
-                  type="password"
+                  type={activeRole === "parent" || activeRole === "student" ? "text" : "password"}
                   value={passcodeInput}
                   onChange={(e) => setPasscodeInput(e.target.value)}
-                  placeholder={t.passcodePlaceholder}
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950 text-sm"
+                  placeholder={
+                    activeRole === "parent" || activeRole === "student"
+                      ? t.studentCodePlaceholder
+                      : t.passcodePlaceholder
+                  }
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950 text-sm text-center font-bold tracking-wider uppercase"
                   required
                 />
               </div>
@@ -907,6 +949,7 @@ export default function DashboardPage() {
                           <thead>
                             <tr className="bg-slate-100 text-slate-700">
                               <th className="p-3 text-start">{t.colStudent}</th>
+                              <th className="p-3 text-start">{t.colCode}</th>
                               <th className="p-3 text-start">{t.colClass}</th>
                               <th className="p-3 text-start">{t.colTier}</th>
                               <th className="p-3 text-start">{t.colStatus}</th>
@@ -920,6 +963,21 @@ export default function DashboardPage() {
                               return (
                                 <tr key={st.id} className="hover:bg-slate-50">
                                   <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
+                                  <td className="p-3">
+                                    <button
+                                      type="button"
+                                      onClick={() => st.access_code && handleCopyCode(st.id, st.access_code)}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-blue-950 font-mono text-xs font-bold border border-slate-300"
+                                      title="نسخ كود الطالب"
+                                    >
+                                      <span>{st.access_code || "..."}</span>
+                                      {copiedId === st.id ? (
+                                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                      ) : (
+                                        <Copy className="w-3.5 h-3.5 text-slate-500" />
+                                      )}
+                                    </button>
+                                  </td>
                                   <td className="p-3">
                                     <select
                                       value={st.class_name}
@@ -1048,7 +1106,7 @@ export default function DashboardPage() {
                       >
                         {students.map((st) => (
                           <option key={st.id} value={st.id}>
-                            {st.full_name}
+                            {st.full_name} ({st.class_name})
                           </option>
                         ))}
                       </select>
