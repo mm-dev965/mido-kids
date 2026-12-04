@@ -6,6 +6,7 @@ import { supabase } from "../lib/supabase";
 import DashboardHeader, { Language, Role } from "../components/DashboardHeader";
 import LoginPortal from "../components/LoginPortal";
 import AdminPanel from "../components/AdminPanel";
+import SchedulePanel from "../components/SchedulePanel";
 import {
   TeacherPanel,
   ParentPanel,
@@ -156,35 +157,58 @@ export default function DashboardPage() {
             ) : (
               <>
                 {activeRole === "admin" && (
-                  <AdminPanel
-                    students={students}
-                    setStudents={setStudents}
-                    t={t}
-                  />
+                  <>
+                    <AdminPanel
+                      students={students}
+                      setStudents={setStudents}
+                      t={t}
+                    />
+                    <SchedulePanel lang={lang} canEdit={true} />
+                  </>
                 )}
+
                 {activeRole === "teacher" && (
-                  <TeacherPanel
-                    students={students}
-                    tasks={tasks}
-                    setTasks={setTasks}
-                    t={t}
-                  />
+                  <>
+                    <TeacherPanel
+                      students={students}
+                      tasks={tasks}
+                      setTasks={setTasks}
+                      t={t}
+                    />
+                    <SchedulePanel lang={lang} canEdit={false} />
+                  </>
                 )}
+
                 {activeRole === "parent" && (
-                  <ParentPanel
-                    student={activeStudent}
-                    tasks={tasks}
-                    setTasks={setTasks}
-                    t={t}
-                  />
+                  <>
+                    <ParentPanel
+                      student={activeStudent}
+                      tasks={tasks}
+                      setTasks={setTasks}
+                      t={t}
+                    />
+                    <SchedulePanel
+                      lang={lang}
+                      canEdit={false}
+                      defaultClass={activeStudent?.class_name}
+                    />
+                  </>
                 )}
+
                 {activeRole === "student" && (
-                  <StudentPanel
-                    student={activeStudent}
-                    talents={talents}
-                    setTalents={setTalents}
-                    t={t}
-                  />
+                  <>
+                    <StudentPanel
+                      student={activeStudent}
+                      talents={talents}
+                      setTalents={setTalents}
+                      t={t}
+                    />
+                    <SchedulePanel
+                      lang={lang}
+                      canEdit={false}
+                      defaultClass={activeStudent?.class_name}
+                    />
+                  </>
                 )}
               </>
             )}
