@@ -25,6 +25,13 @@ import { supabase } from "../lib/supabase";
 
 type Language = "ar" | "en" | "fr" | "de" | "es" | "tr";
 
+const AVAILABLE_CLASSES = [
+  "Nursery - Little Bees",
+  "KG1 - Stars",
+  "KG2 - Flowers",
+  "KG3 - Pioneers",
+];
+
 const dict: Record<Language, {
   connected: string;
   admin: string;
@@ -41,6 +48,7 @@ const dict: Record<Language, {
   colClass: string;
   colTier: string;
   colStatus: string;
+  colDays: string;
   colActions: string;
   activeLabel: string;
   suspendedLabel: string;
@@ -75,7 +83,7 @@ const dict: Record<Language, {
     parent: "ولي الأمر",
     student: "الطالب",
     loading: "جاري تحميل البيانات الحية من السحابة...",
-    adminTitle: "إدارة اشتراكات الطلاب والفصل التلقائي",
+    adminTitle: "إدارة اشتراكات الطلاب والفصول والحالات",
     studentPlaceholder: "اسم الطالب الجديد...",
     vipOption: "VIP Camera (مع الكاميرا)",
     basicOption: "Basic (الباقة الأساسية)",
@@ -84,6 +92,7 @@ const dict: Record<Language, {
     colClass: "الفصل",
     colTier: "الباقة",
     colStatus: "حالة الاشتراك",
+    colDays: "الأيام المتبقية",
     colActions: "إجراءات سريعة",
     activeLabel: "نشط",
     suspendedLabel: "موقوف تلقائياً",
@@ -118,7 +127,7 @@ const dict: Record<Language, {
     parent: "Parent",
     student: "Student",
     loading: "Loading live cloud data...",
-    adminTitle: "Student Subscriptions & Auto-Suspend Management",
+    adminTitle: "Manage Student Subscriptions, Classes & Statuses",
     studentPlaceholder: "New student name...",
     vipOption: "VIP Camera (Live Stream)",
     basicOption: "Basic Plan",
@@ -126,7 +135,8 @@ const dict: Record<Language, {
     colStudent: "Student",
     colClass: "Class",
     colTier: "Plan",
-    colStatus: "Status",
+    colStatus: "Subscription Status",
+    colDays: "Days Left",
     colActions: "Quick Actions",
     activeLabel: "Active",
     suspendedLabel: "Auto-Suspended",
@@ -161,7 +171,7 @@ const dict: Record<Language, {
     parent: "Parent",
     student: "Élève",
     loading: "Chargement des données en direct...",
-    adminTitle: "Gestion des abonnements et suspension automatique",
+    adminTitle: "Gestion des abonnements, classes et statuts",
     studentPlaceholder: "Nom du nouvel élève...",
     vipOption: "Caméra VIP (Direct)",
     basicOption: "Forfait Basique",
@@ -170,6 +180,7 @@ const dict: Record<Language, {
     colClass: "Classe",
     colTier: "Forfait",
     colStatus: "Statut",
+    colDays: "Jours restants",
     colActions: "Actions",
     activeLabel: "Actif",
     suspendedLabel: "Suspendu",
@@ -204,7 +215,7 @@ const dict: Record<Language, {
     parent: "Eltern",
     student: "Schüler",
     loading: "Live-Daten werden geladen...",
-    adminTitle: "Abonnementverwaltung & Automatische Sperrung",
+    adminTitle: "Abonnements, Klassen & Status verwalten",
     studentPlaceholder: "Name des neuen Schülers...",
     vipOption: "VIP-Kamera (Live-Stream)",
     basicOption: "Basis-Paket",
@@ -213,6 +224,7 @@ const dict: Record<Language, {
     colClass: "Klasse",
     colTier: "Paket",
     colStatus: "Status",
+    colDays: "Resttage",
     colActions: "Aktionen",
     activeLabel: "Aktiv",
     suspendedLabel: "Gesperrt",
@@ -247,7 +259,7 @@ const dict: Record<Language, {
     parent: "Padres",
     student: "Estudiante",
     loading: "Cargando datos en vivo...",
-    adminTitle: "Gestión de suscripciones y suspensión automática",
+    adminTitle: "Gestión de suscripciones, clases y estados",
     studentPlaceholder: "Nombre del nuevo estudiante...",
     vipOption: "Cámara VIP (En vivo)",
     basicOption: "Plan Básico",
@@ -256,6 +268,7 @@ const dict: Record<Language, {
     colClass: "Clase",
     colTier: "Plan",
     colStatus: "Estado",
+    colDays: "Días restantes",
     colActions: "Acciones",
     activeLabel: "Activo",
     suspendedLabel: "Suspendido",
@@ -290,7 +303,7 @@ const dict: Record<Language, {
     parent: "Veli",
     student: "Öğrenci",
     loading: "Canlı veriler yükleniyor...",
-    adminTitle: "Öğrenci Abonelikleri ve Otomatik Askıya Alma",
+    adminTitle: "Öğrenci Abonelikleri, Sınıflar ve Durum Yönetimi",
     studentPlaceholder: "Yeni öğrenci adı...",
     vipOption: "VIP Kamera (Canlı Yayın)",
     basicOption: "Temel Paket",
@@ -298,7 +311,8 @@ const dict: Record<Language, {
     colStudent: "Öğrenci",
     colClass: "Sınıf",
     colTier: "Paket",
-    colStatus: "Durum",
+    colStatus: "Abonelik Durumu",
+    colDays: "Kalan Gün",
     colActions: "Hızlı İşlemler",
     activeLabel: "Aktif",
     suspendedLabel: "Askıya Alındı",
@@ -362,6 +376,7 @@ export default function DashboardPage() {
   const [talents, setTalents] = useState<StudentTalent[]>([]);
 
   const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentClass, setNewStudentClass] = useState("KG1 - Stars");
   const [newStudentTier, setNewStudentTier] = useState<"basic" | "vip_camera">("vip_camera");
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTalentTitle, setNewTalentTitle] = useState("");
@@ -395,7 +410,7 @@ export default function DashboardPage() {
       .insert([
         {
           full_name: newStudentName,
-          class_name: "KG1 - Stars",
+          class_name: newStudentClass,
           subscription_tier: newStudentTier,
           subscription_status: "active",
           expires_in_days: 30,
@@ -406,6 +421,38 @@ export default function DashboardPage() {
     if (!error && data) {
       setStudents([...students, data[0]]);
       setNewStudentName("");
+    }
+  };
+
+  const updateStudentClass = async (studentId: string, newClass: string) => {
+    const { error } = await supabase
+      .from("students")
+      .update({ class_name: newClass })
+      .eq("id", studentId);
+
+    if (!error) {
+      setStudents(
+        students.map((s) => (s.id === studentId ? { ...s, class_name: newClass } : s))
+      );
+    }
+  };
+
+  const updateStudentDays = async (studentId: string, newDays: number) => {
+    const validDays = Math.max(0, newDays);
+    const newStatus = validDays === 0 ? "suspended" : "active";
+    const { error } = await supabase
+      .from("students")
+      .update({ expires_in_days: validDays, subscription_status: newStatus })
+      .eq("id", studentId);
+
+    if (!error) {
+      setStudents(
+        students.map((s) =>
+          s.id === studentId
+            ? { ...s, expires_in_days: validDays, subscription_status: newStatus }
+            : s
+        )
+      );
     }
   };
 
@@ -599,9 +646,20 @@ export default function DashboardPage() {
                       className="flex-1 min-w-[200px] px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-950"
                     />
                     <select
+                      value={newStudentClass}
+                      onChange={(e) => setNewStudentClass(e.target.value)}
+                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-medium"
+                    >
+                      {AVAILABLE_CLASSES.map((cls) => (
+                        <option key={cls} value={cls}>
+                          {cls}
+                        </option>
+                      ))}
+                    </select>
+                    <select
                       value={newStudentTier}
                       onChange={(e) => setNewStudentTier(e.target.value as "basic" | "vip_camera")}
-                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white"
+                      className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-medium"
                     >
                       <option value="vip_camera">{t.vipOption}</option>
                       <option value="basic">{t.basicOption}</option>
@@ -623,6 +681,7 @@ export default function DashboardPage() {
                           <th className="p-3 text-start">{t.colClass}</th>
                           <th className="p-3 text-start">{t.colTier}</th>
                           <th className="p-3 text-start">{t.colStatus}</th>
+                          <th className="p-3 text-start">{t.colDays}</th>
                           <th className="p-3 text-start">{t.colActions}</th>
                         </tr>
                       </thead>
@@ -630,28 +689,71 @@ export default function DashboardPage() {
                         {students.map((st) => (
                           <tr key={st.id} className="hover:bg-slate-50">
                             <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
-                            <td className="p-3 text-slate-600">{st.class_name}</td>
                             <td className="p-3">
-                              <span
-                                className={`px-3 py-1 rounded-full text-xs font-bold ${
+                              <select
+                                value={st.class_name}
+                                onChange={(e) => updateStudentClass(st.id, e.target.value)}
+                                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-950 cursor-pointer"
+                              >
+                                {!AVAILABLE_CLASSES.includes(st.class_name) && (
+                                  <option value={st.class_name}>{st.class_name}</option>
+                                )}
+                                {AVAILABLE_CLASSES.map((cls) => (
+                                  <option key={cls} value={cls}>
+                                    {cls}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td className="p-3">
+                              <button
+                                onClick={() => toggleStudentTier(st)}
+                                title={t.changeTierBtn}
+                                className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
                                   st.subscription_tier === "vip_camera"
-                                    ? "bg-amber-100 text-amber-800"
-                                    : "bg-slate-200 text-slate-700"
+                                    ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                    : "bg-slate-200 text-slate-700 hover:bg-slate-300"
                                 }`}
                               >
                                 {st.subscription_tier === "vip_camera" ? "VIP Camera" : "Basic"}
-                              </span>
+                              </button>
                             </td>
                             <td className="p-3">
-                              {st.subscription_status === "active" ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full text-xs font-bold">
-                                  <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel} ({st.expires_in_days} {t.daysLeft})
+                              <button
+                                onClick={() => toggleStudentStatus(st)}
+                                className="cursor-pointer"
+                              >
+                                {st.subscription_status === "active" ? (
+                                  <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full text-xs font-bold">
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-full text-xs font-bold">
+                                    <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
+                                  </span>
+                                )}
+                              </button>
+                            </td>
+                            <td className="p-3">
+                              <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-lg">
+                                <button
+                                  type="button"
+                                  onClick={() => updateStudentDays(st.id, st.expires_in_days - 1)}
+                                  className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                >
+                                  -
+                                </button>
+                                <span className="min-w-[52px] text-center text-xs font-bold text-blue-950">
+                                  {st.expires_in_days} {t.daysLeft}
                                 </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 px-3 py-1 rounded-full text-xs font-bold">
-                                  <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
-                                </span>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={() => updateStudentDays(st.id, st.expires_in_days + 1)}
+                                  className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                >
+                                  +
+                                </button>
+                              </div>
                             </td>
                             <td className="p-3 flex flex-wrap gap-2">
                               <button
