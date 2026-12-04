@@ -20,6 +20,7 @@ import {
   Clock,
   Globe,
   Trash2,
+  CalendarPlus,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -53,6 +54,7 @@ const dict: Record<Language, {
   activeLabel: string;
   suspendedLabel: string;
   daysLeft: string;
+  renewBtn: string;
   changeTierBtn: string;
   suspendBtn: string;
   activateBtn: string;
@@ -97,6 +99,7 @@ const dict: Record<Language, {
     activeLabel: "نشط",
     suspendedLabel: "موقوف تلقائياً",
     daysLeft: "يوم",
+    renewBtn: "+30 يوم",
     changeTierBtn: "تغيير الباقة",
     suspendBtn: "إيقاف",
     activateBtn: "تفعيل",
@@ -141,6 +144,7 @@ const dict: Record<Language, {
     activeLabel: "Active",
     suspendedLabel: "Auto-Suspended",
     daysLeft: "days",
+    renewBtn: "+30 Days",
     changeTierBtn: "Switch Plan",
     suspendBtn: "Suspend",
     activateBtn: "Activate",
@@ -185,6 +189,7 @@ const dict: Record<Language, {
     activeLabel: "Actif",
     suspendedLabel: "Suspendu",
     daysLeft: "jours",
+    renewBtn: "+30 Jours",
     changeTierBtn: "Changer forfait",
     suspendBtn: "Suspendre",
     activateBtn: "Activer",
@@ -229,6 +234,7 @@ const dict: Record<Language, {
     activeLabel: "Aktiv",
     suspendedLabel: "Gesperrt",
     daysLeft: "Tage",
+    renewBtn: "+30 Tage",
     changeTierBtn: "Paket ändern",
     suspendBtn: "Sperren",
     activateBtn: "Aktivieren",
@@ -273,6 +279,7 @@ const dict: Record<Language, {
     activeLabel: "Activo",
     suspendedLabel: "Suspendido",
     daysLeft: "días",
+    renewBtn: "+30 Días",
     changeTierBtn: "Cambiar plan",
     suspendBtn: "Suspender",
     activateBtn: "Activar",
@@ -317,6 +324,7 @@ const dict: Record<Language, {
     activeLabel: "Aktif",
     suspendedLabel: "Askıya Alındı",
     daysLeft: "gün",
+    renewBtn: "+30 Gün",
     changeTierBtn: "Paketi Değiştir",
     suspendBtn: "Durdur",
     activateBtn: "Aktifleştir",
@@ -349,6 +357,7 @@ interface Student {
   subscription_tier: "basic" | "vip_camera";
   subscription_status: "active" | "suspended";
   expires_in_days: number;
+  created_at?: string;
 }
 
 interface BehavioralTask {
@@ -365,6 +374,14 @@ interface StudentTalent {
   media_type: string;
   likes: number;
 }
+
+const calculateRemainingDays = (student: Student): number => {
+  if (!student.created_at) return Math.max(0, student.expires_in_days);
+  const startMs = new Date(student.created_at).getTime();
+  if (Number.isNaN(startMs)) return Math.max(0, student.expires_in_days);
+  const elapsedDays = Math.floor((Date.now() - startMs) / (1000 * 60 * 60 * 24));
+  return Math.max(0, student.expires_in_days - Math.max(0, elapsedDays));
+};
 
 export default function DashboardPage() {
   const [lang, setLang] = useState<Language>("ar");
@@ -392,7 +409,22 @@ export default function DashboardPage() {
       supabase.from("student_talents").select("*").order("created_at", { ascending: false }),
     ]);
 
-    if (studentsRes.data) setStudents(studentsRes.data);
+    if (studentsRes.data) {
+      const syncedStudents: Student[] = await Promise.all(
+        (studentsRes.data as Student[]).map(async (st) => {
+          const remaining = calculateRemainingDays(st);
+          if (remaining === 0 && st.subscription_status === "active") {
+            await supabase
+              .from("students")
+              .update({ subscription_status: "suspended" })
+              .eq("id", st.id);
+            return { ...st, subscription_status: "suspended" };
+          }
+          return st;
+        })
+      );
+      setStudents(syncedStudents);
+    }
     if (tasksRes.data) setTasks(tasksRes.data);
     if (talentsRes.data) setTalents(talentsRes.data);
     setLoading(false);
@@ -437,19 +469,30 @@ export default function DashboardPage() {
     }
   };
 
-  const updateStudentDays = async (studentId: string, newDays: number) => {
-    const validDays = Math.max(0, newDays);
+  const updateStudentDays = async (studentId: string, desiredRemainingDays: number) => {
+    const validDays = Math.max(0, desiredRemainingDays);
     const newStatus = validDays === 0 ? "suspended" : "active";
+    const nowIso = new Date().toISOString();
+
     const { error } = await supabase
       .from("students")
-      .update({ expires_in_days: validDays, subscription_status: newStatus })
+      .update({
+        expires_in_days: validDays,
+        subscription_status: newStatus,
+        created_at: nowIso,
+      })
       .eq("id", studentId);
 
     if (!error) {
       setStudents(
         students.map((s) =>
           s.id === studentId
-            ? { ...s, expires_in_days: validDays, subscription_status: newStatus }
+            ? {
+                ...s,
+                expires_in_days: validDays,
+                subscription_status: newStatus,
+                created_at: nowIso,
+              }
             : s
         )
       );
@@ -458,14 +501,22 @@ export default function DashboardPage() {
 
   const toggleStudentStatus = async (student: Student) => {
     const newStatus = student.subscription_status === "active" ? "suspended" : "active";
+    const remaining = calculateRemainingDays(student);
+    const updates: Partial<Student> = { subscription_status: newStatus };
+
+    if (newStatus === "active" && remaining === 0) {
+      updates.expires_in_days = 30;
+      updates.created_at = new Date().toISOString();
+    }
+
     const { error } = await supabase
       .from("students")
-      .update({ subscription_status: newStatus })
+      .update(updates)
       .eq("id", student.id);
 
     if (!error) {
       setStudents(
-        students.map((s) => (s.id === student.id ? { ...s, subscription_status: newStatus } : s))
+        students.map((s) => (s.id === student.id ? { ...s, ...updates } : s))
       );
     }
   };
@@ -686,109 +737,118 @@ export default function DashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {students.map((st) => (
-                          <tr key={st.id} className="hover:bg-slate-50">
-                            <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
-                            <td className="p-3">
-                              <select
-                                value={st.class_name}
-                                onChange={(e) => updateStudentClass(st.id, e.target.value)}
-                                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-950 cursor-pointer"
-                              >
-                                {!AVAILABLE_CLASSES.includes(st.class_name) && (
-                                  <option value={st.class_name}>{st.class_name}</option>
-                                )}
-                                {AVAILABLE_CLASSES.map((cls) => (
-                                  <option key={cls} value={cls}>
-                                    {cls}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="p-3">
-                              <button
-                                onClick={() => toggleStudentTier(st)}
-                                title={t.changeTierBtn}
-                                className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
-                                  st.subscription_tier === "vip_camera"
-                                    ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                                    : "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                }`}
-                              >
-                                {st.subscription_tier === "vip_camera" ? "VIP Camera" : "Basic"}
-                              </button>
-                            </td>
-                            <td className="p-3">
-                              <button
-                                onClick={() => toggleStudentStatus(st)}
-                                className="cursor-pointer"
-                              >
-                                {st.subscription_status === "active" ? (
-                                  <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full text-xs font-bold">
-                                    <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel}
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-full text-xs font-bold">
-                                    <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
-                                  </span>
-                                )}
-                              </button>
-                            </td>
-                            <td className="p-3">
-                              <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-lg">
-                                <button
-                                  type="button"
-                                  onClick={() => updateStudentDays(st.id, st.expires_in_days - 1)}
-                                  className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                        {students.map((st) => {
+                          const remainingDays = calculateRemainingDays(st);
+                          return (
+                            <tr key={st.id} className="hover:bg-slate-50">
+                              <td className="p-3 font-bold text-blue-950">{st.full_name}</td>
+                              <td className="p-3">
+                                <select
+                                  value={st.class_name}
+                                  onChange={(e) => updateStudentClass(st.id, e.target.value)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-xs font-semibold focus:outline-none focus:border-blue-950 cursor-pointer"
                                 >
-                                  -
-                                </button>
-                                <span className="min-w-[52px] text-center text-xs font-bold text-blue-950">
-                                  {st.expires_in_days} {t.daysLeft}
-                                </span>
+                                  {!AVAILABLE_CLASSES.includes(st.class_name) && (
+                                    <option value={st.class_name}>{st.class_name}</option>
+                                  )}
+                                  {AVAILABLE_CLASSES.map((cls) => (
+                                    <option key={cls} value={cls}>
+                                      {cls}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td className="p-3">
                                 <button
-                                  type="button"
-                                  onClick={() => updateStudentDays(st.id, st.expires_in_days + 1)}
-                                  className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                  onClick={() => toggleStudentTier(st)}
+                                  title={t.changeTierBtn}
+                                  className={`px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${
+                                    st.subscription_tier === "vip_camera"
+                                      ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                      : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                                  }`}
                                 >
-                                  +
+                                  {st.subscription_tier === "vip_camera" ? "VIP Camera" : "Basic"}
                                 </button>
-                              </div>
-                            </td>
-                            <td className="p-3 flex flex-wrap gap-2">
-                              <button
-                                onClick={() => toggleStudentTier(st)}
-                                className="px-3 py-1 rounded-lg bg-blue-100 text-blue-900 text-xs font-semibold hover:bg-blue-200"
-                              >
-                                {t.changeTierBtn}
-                              </button>
-                              <button
-                                onClick={() => toggleStudentStatus(st)}
-                                className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
-                                  st.subscription_status === "active"
-                                    ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                                    : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                                }`}
-                              >
-                                {st.subscription_status === "active" ? (
-                                  <>
-                                    <Lock className="w-3 h-3" /> {t.suspendBtn}
-                                  </>
-                                ) : (
-                                  <>
-                                    <Unlock className="w-3 h-3" /> {t.activateBtn}
-                                  </>
-                                )}
-                              </button>
-                              <button
-                                onClick={() => handleDeleteStudent(st.id)}
-                                className="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-semibold hover:bg-rose-200 flex items-center gap-1"
-                              >
-                                <Trash2 className="w-3 h-3" /> {t.deleteBtn}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                              </td>
+                              <td className="p-3">
+                                <button
+                                  onClick={() => toggleStudentStatus(st)}
+                                  className="cursor-pointer"
+                                >
+                                  {st.subscription_status === "active" && remainingDays > 0 ? (
+                                    <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1 rounded-full text-xs font-bold">
+                                      <CheckCircle2 className="w-3.5 h-3.5" /> {t.activeLabel}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-full text-xs font-bold">
+                                      <XCircle className="w-3.5 h-3.5" /> {t.suspendedLabel}
+                                    </span>
+                                  )}
+                                </button>
+                              </td>
+                              <td className="p-3">
+                                <div className="inline-flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-lg">
+                                  <button
+                                    type="button"
+                                    onClick={() => updateStudentDays(st.id, remainingDays - 1)}
+                                    className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                  >
+                                    -
+                                  </button>
+                                  <span className="min-w-[52px] text-center text-xs font-bold text-blue-950">
+                                    {remainingDays} {t.daysLeft}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => updateStudentDays(st.id, remainingDays + 1)}
+                                    className="w-6 h-6 rounded bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-200"
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </td>
+                              <td className="p-3 flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => updateStudentDays(st.id, remainingDays + 30)}
+                                  className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 flex items-center gap-1"
+                                >
+                                  <CalendarPlus className="w-3 h-3" /> {t.renewBtn}
+                                </button>
+                                <button
+                                  onClick={() => toggleStudentTier(st)}
+                                  className="px-3 py-1 rounded-lg bg-blue-100 text-blue-900 text-xs font-semibold hover:bg-blue-200"
+                                >
+                                  {t.changeTierBtn}
+                                </button>
+                                <button
+                                  onClick={() => toggleStudentStatus(st)}
+                                  className={`px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 ${
+                                    st.subscription_status === "active"
+                                      ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
+                                      : "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                  }`}
+                                >
+                                  {st.subscription_status === "active" ? (
+                                    <>
+                                      <Lock className="w-3 h-3" /> {t.suspendBtn}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Unlock className="w-3 h-3" /> {t.activateBtn}
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteStudent(st.id)}
+                                  className="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-semibold hover:bg-rose-200 flex items-center gap-1"
+                                >
+                                  <Trash2 className="w-3 h-3" /> {t.deleteBtn}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -850,6 +910,7 @@ export default function DashboardPage() {
                     {t.liveTitle}
                   </h2>
                   {activeParentStudent?.subscription_status === "active" &&
+                  calculateRemainingDays(activeParentStudent) > 0 &&
                   activeParentStudent?.subscription_tier === "vip_camera" ? (
                     <div className="bg-blue-950 text-white rounded-xl p-6 text-center space-y-3">
                       <div className="inline-flex items-center gap-2 bg-rose-600 px-3 py-1 rounded-full text-xs font-bold">
