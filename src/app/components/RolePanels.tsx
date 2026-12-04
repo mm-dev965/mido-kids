@@ -3,8 +3,6 @@
 import React, { useState } from "react";
 import {
   BookOpen,
-  Video,
-  Lock,
   Clock,
   Bell,
   CheckCircle2,
@@ -16,7 +14,6 @@ import {
   Student,
   BehavioralTask,
   StudentTalent,
-  calculateRemainingDays,
 } from "../lib/dashboardData";
 
 /* ================= 1. لوحة المعلم ================= */
@@ -149,42 +146,18 @@ export function ParentPanel({
     }
   };
 
-  const hasLiveCam =
-    student?.subscription_status === "active" &&
-    calculateRemainingDays(student) > 0 &&
-    student?.subscription_tier === "vip_camera";
-
   return (
-    <div className="grid md:grid-cols-2 gap-6">
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
-        <h2 className="text-xl font-bold text-blue-950 mb-4 flex items-center gap-2">
-          <Video className="w-6 h-6 text-amber-500" />
-          {t.liveTitle}
-        </h2>
-        {hasLiveCam && student ? (
-          <div className="bg-blue-950 text-white rounded-xl p-6 text-center space-y-3">
-            <div className="inline-flex items-center gap-2 bg-rose-600 px-3 py-1 rounded-full text-xs font-bold">
-              <span className="w-2 h-2 bg-white rounded-full animate-ping"></span>{" "}
-              LIVE STREAM
-            </div>
-            <p className="font-bold text-lg text-amber-400">
-              {student.class_name} - {student.full_name}
-            </p>
-            <p className="text-xs text-blue-200">{t.liveDesc}</p>
-          </div>
-        ) : (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center space-y-2">
-            <Lock className="w-8 h-8 text-rose-600 mx-auto" />
-            <p className="font-bold text-rose-900">{t.camLocked}</p>
-            <p className="text-xs text-rose-700">{t.camLockedDesc}</p>
-          </div>
-        )}
-
-        <div className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-3">
-          <Clock className="w-6 h-6 text-amber-600 shrink-0" />
+    <div className="grid md:grid-cols-2 gap-6 mt-6">
+      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-center">
+        <div className="p-5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-4">
+          <Clock className="w-8 h-8 text-amber-600 shrink-0" />
           <div>
-            <p className="font-bold text-sm text-blue-950">{t.prayerTitle}</p>
-            <p className="text-xs text-slate-600">{t.prayerDesc}</p>
+            <p className="font-bold text-base text-blue-950 mb-1">
+              {t.prayerTitle}
+            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {t.prayerDesc}
+            </p>
           </div>
         </div>
       </div>
